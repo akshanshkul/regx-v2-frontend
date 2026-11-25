@@ -330,7 +330,7 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
 
     if (compact) {
         return (
-            <div className="relative w-full sm:w-72 shrink-0">
+            <div className="relative w-full min-w-0 sm:w-72">
                 {scanBox}
 
                 {(picker || result) && (

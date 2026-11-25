@@ -503,13 +503,13 @@ const PublicFixtureScreen = () => {
                     </>
                 ) : (
                     <>
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+                        <div className="flex flex-nowrap gap-3 overflow-x-auto pb-3">
                             {boards.map((board, index) => (
                                 <BoardCard key={board.category} board={board} accent={accentFor(index)} />
                             ))}
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 2xl:flex-1 2xl:min-h-0">
+                        <div className="flex flex-nowrap gap-3 overflow-x-auto pb-3">
                             {boards.map((board, index) => (
                                 <UpcomingCard key={board.category} board={board} accent={accentFor(index)} />
                             ))}

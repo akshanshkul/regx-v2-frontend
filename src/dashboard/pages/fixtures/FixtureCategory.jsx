@@ -753,11 +753,16 @@ export const buildRanking = (sides, players, champion) => {
         });
     });
 
-    return rows.map((row) => ({
-        place: row.place,
-        name: nameOf.get(playerKey(row.id))?.name ?? '—',
-        registration: String(nameOf.get(playerKey(row.id))?.playerId ?? '').split(':')[0],
-    }));
+    return rows.map((row) => {
+        const player = nameOf.get(playerKey(row.id));
+
+        return {
+            place: row.place,
+            name: player?.name ?? '—',
+            registration: String(player?.playerId ?? '').split(':')[0],
+            playerId: String(player?.playerId ?? ''),
+        };
+    });
 };
 
 export const downloadRankingPdf = async ({ title, typeName, ranking, champion }) => {
@@ -907,145 +912,186 @@ const FixtureCategory = () => {
 
     return (
         <div className=" mx-auto space-y-5">
-            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-5">
-                <div className="flex items-start gap-3">
-                    <Link to={back} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 shrink-0" aria-label="Back to fixture engine">
-                        <ArrowLeft className="w-5 h-5" />
-                    </Link>
+<div className="bg-white border border-gray-200 rounded-xl p-3 sm:p-5">
+    <div className="flex flex-col gap-3">
 
-                    <div className="min-w-[220px] flex-1">
-                        <p className="text-xs text-gray-500">Fixture engine</p>
-                        <h1 className="text-lg sm:text-xl font-bold text-gray-900">{draw.bracket?.name ?? info?.name ?? category}</h1>
+        {/* Header: Back + Title + Scores */}
+        <div className="flex items-start gap-2 sm:gap-3">
 
-                        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                            <span className="px-2 py-1 rounded-md bg-orange-50 text-regx-orange font-medium">
-                                {info?.typeName ?? draw.bracket?.type}
-                            </span>
-                            {info?.startedAt && (
-                                <span className="px-2 py-1 rounded-md bg-green-100 text-green-700 font-medium">
-                                    Started {formatDate(info.startedAt)}
-                                </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-700">
-                                <Users className="w-3.5 h-3.5" /> {draw.players.length} players
-                            </span>
-                            {matches.length > 0 && (
-                                <span className="px-2 py-1 rounded-md bg-gray-100 text-gray-700">
-                                    {played} / {matches.length} matches decided
-                                </span>
-                            )}
-                        </div>
-                    </div>
+            <Link
+                to={back}
+                className="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 shrink-0"
+                aria-label="Back to fixture engine"
+            >
+                <ArrowLeft className="w-5 h-5" />
+            </Link>
 
-                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 cursor-pointer select-none shrink-0">
-                        <span>Scores</span>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={scoresEnabled}
-                            onClick={toggleScores}
-                            className={`relative w-9 h-5 rounded-full transition-colors ${scoresEnabled ? 'bg-regx-orange' : 'bg-gray-300'}`}
-                        >
-                            <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${scoresEnabled ? 'translate-x-4' : ''}`} />
-                        </button>
-                    </label>
+            <div className="min-w-0 flex-1">
+                <p className="text-[11px] sm:text-xs text-gray-500">
+                    Fixture engine
+                </p>
 
-                    {completed ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-yellow-100 border border-yellow-300 text-sm font-semibold text-yellow-800 shrink-0">
-                            <Lock className="w-4 h-4" /> Completed
-                        </span>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={finish}
-                            disabled={!allDecided || completing}
-                            title={allDecided ? 'Lock this fixture. No result can be changed afterwards.' : 'Available once every match has a result'}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-yellow-500 text-white text-sm font-medium hover:bg-yellow-600 shrink-0 disabled:opacity-40"
-                        >
-                            {completing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                            Complete
-                        </button>
-                    )}
+                <h1 className="text-base sm:text-xl font-bold text-gray-900 break-words">
+                    {draw.bracket?.name ?? info?.name ?? category}
+                </h1>
 
-                    <button
-                        type="button"
-                        onClick={() =>
-                            downloadFixturePdf({
-                                title: draw.bracket?.name ?? info?.name ?? category,
-                                typeName: info?.typeName ?? draw.bracket?.type,
-                                players: draw.players,
-                                sides,
-                                champion,
-                                scoresEnabled,
-                                byes: draw.byes,
-                            }).catch(() => toast.error('Could not build the PDF.'))
-                        }
-                        disabled={sides.length === 0}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange shrink-0 disabled:opacity-40"
-                    >
-                        <FileDown className="w-4 h-4" />
-                        PDF
-                    </button>
+                {/* Status badges */}
+<div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs">
+    <span className="px-2 py-1 rounded-md bg-orange-50 text-regx-orange font-medium whitespace-nowrap">
+        {info?.typeName ?? draw.bracket?.type}
+    </span>
 
-                    <button
-                        type="button"
-                        onClick={() =>
-                            downloadRankingPdf({
-                                title: draw.bracket?.name ?? info?.name ?? category,
-                                typeName: info?.typeName ?? draw.bracket?.type,
-                                ranking: buildRanking(sides, draw.players, champion),
-                                champion,
-                            }).catch(() => toast.error('Could not build the ranking list.'))
-                        }
-                        disabled={sides.length === 0 || !champion}
-                        title={champion ? '1st, 2nd, 3rd and so on' : 'Available once the final has a winner'}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange shrink-0 disabled:opacity-40"
-                    >
-                        <Medal className="w-4 h-4" />
-                        Ranking
-                    </button>
+    {info?.startedAt && (
+        <span className="px-2 py-1 rounded-md bg-green-100 text-green-700 font-medium whitespace-nowrap">
+            Started {formatDate(info.startedAt)}
+        </span>
+    )}
 
-                    <button
-                        type="button"
-                        onClick={() =>
-                            downloadTieSheet({
-                                title: draw.bracket?.name ?? info?.name ?? category,
-                                typeName: info?.typeName ?? draw.bracket?.type,
-                                sides,
-                                champion,
-                                scoresEnabled,
-                            }).catch(() => toast.error('Could not build the tie sheet.'))
-                        }
-                        disabled={sides.length === 0}
-                        title="The bracket as a printable sheet"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange shrink-0 disabled:opacity-40"
-                    >
-                        <Printer className="w-4 h-4" />
-                        Tie sheet
-                    </button>
+    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-700 whitespace-nowrap">
+        <Users className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+        {draw.players.length} players
+    </span>
 
-                    <button
-                        type="button"
-                        onClick={() => setShowHistory(true)}
-                        title="History — every change to this draw and its results"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange shrink-0"
-                    >
-                        <HistoryIcon className="w-4 h-4" />
-                        History
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={draw.reload}
-                        disabled={draw.loading}
-                        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 shrink-0 disabled:opacity-50"
-                        aria-label="Refresh draw"
-                        title="Refresh from the fixture service"
-                    >
-                        <RefreshCw className={`w-5 h-5 ${draw.loading ? 'animate-spin' : ''}`} />
-                    </button>
-                </div>
+    {matches.length > 0 && (
+        <span className="px-2 py-1 rounded-md bg-gray-100 text-gray-700 whitespace-nowrap">
+            {played} / {matches.length} matches decided
+        </span>
+    )}
+</div>
             </div>
+
+            {/* Scores toggle */}
+            <label className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-gray-200 text-xs sm:text-sm text-gray-700 cursor-pointer select-none shrink-0">
+                <span>Scores</span>
+
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={scoresEnabled}
+                    onClick={toggleScores}
+                    className={`relative w-8 sm:w-9 h-4.5 sm:h-5 rounded-full transition-colors ${
+                        scoresEnabled ? 'bg-regx-orange' : 'bg-gray-300'
+                    }`}
+                >
+                    <span
+                        className={`absolute top-0.5 left-0.5 w-3.5 sm:w-4 h-3.5 sm:h-4 rounded-full bg-white shadow transition-transform ${
+                            scoresEnabled ? 'translate-x-4' : ''
+                        }`}
+                    />
+                </button>
+            </label>
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-2 border-t border-gray-100">
+
+            {/* Complete / Completed */}
+            {completed ? (
+                <span className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-yellow-100 border border-yellow-300 text-xs sm:text-sm font-semibold text-yellow-800">
+                    <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    Completed
+                </span>
+            ) : (
+                <button
+                    type="button"
+                    onClick={finish}
+                    disabled={!allDecided || completing}
+                    title={allDecided ? 'Lock this fixture. No result can be changed afterwards.' : 'Available once every match has a result'}
+                    className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-yellow-500 text-white text-xs sm:text-sm font-medium hover:bg-yellow-600 disabled:opacity-40"
+                >
+                    {completing
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <CheckCircle2 className="w-3.5 h-3.5" />
+                    }
+                    Complete
+                </button>
+            )}
+
+            {/* PDF */}
+            <button
+                type="button"
+                onClick={() =>
+                    downloadFixturePdf({
+                        title: draw.bracket?.name ?? info?.name ?? category,
+                        typeName: info?.typeName ?? draw.bracket?.type,
+                        players: draw.players,
+                        sides,
+                        champion,
+                        scoresEnabled,
+                        byes: draw.byes,
+                    }).catch(() => toast.error('Could not build the PDF.'))
+                }
+                disabled={sides.length === 0}
+                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-gray-200 text-xs sm:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-40"
+            >
+                <FileDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                PDF
+            </button>
+
+            {/* Ranking */}
+            <button
+                type="button"
+                onClick={() =>
+                    downloadRankingPdf({
+                        title: draw.bracket?.name ?? info?.name ?? category,
+                        typeName: info?.typeName ?? draw.bracket?.type,
+                        ranking: buildRanking(sides, draw.players, champion),
+                        champion,
+                    }).catch(() => toast.error('Could not build the ranking list.'))
+                }
+                disabled={sides.length === 0 || !champion}
+                title={champion ? '1st, 2nd, 3rd and so on' : 'Available once the final has a winner'}
+                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-gray-200 text-xs sm:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-40"
+            >
+                <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                Ranking
+            </button>
+
+            {/* Tie Sheet */}
+            <button
+                type="button"
+                onClick={() =>
+                    downloadTieSheet({
+                        title: draw.bracket?.name ?? info?.name ?? category,
+                        typeName: info?.typeName ?? draw.bracket?.type,
+                        sides,
+                        champion,
+                        scoresEnabled,
+                    }).catch(() => toast.error('Could not build the tie sheet.'))
+                }
+                disabled={sides.length === 0}
+                title="The bracket as a printable sheet"
+                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-gray-200 text-xs sm:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-40"
+            >
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                Tie sheet
+            </button>
+
+            {/* History */}
+            <button
+                type="button"
+                onClick={() => setShowHistory(true)}
+                title="History — every change to this draw and its results"
+                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-gray-200 text-xs sm:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange"
+            >
+                <HistoryIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                History
+            </button>
+
+            {/* Refresh */}
+            <button
+                type="button"
+                onClick={draw.reload}
+                disabled={draw.loading}
+                className="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+                aria-label="Refresh draw"
+                title="Refresh from the fixture service"
+            >
+                <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${draw.loading ? 'animate-spin' : ''}`} />
+            </button>
+        </div>
+    </div>
+</div>
 
             {confirmRequest && <ConfirmReset request={confirmRequest} onAnswer={answerConfirm} />}
             {showHistory && <FixtureHistory formId={formId} category={category} onClose={() => setShowHistory(false)} />}

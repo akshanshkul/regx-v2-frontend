@@ -8,6 +8,7 @@ import { useFixtureData, useFixtureState } from './fixtureData';
 import ResultScanner from './ResultScanner';
 import { inPlayingOrder, buildRanking, downloadRankingPdf } from './FixtureCategory';
 import api from '../../../services/api';
+import { getFixtureDraw } from '../../utils/fixtureDrawCache';
 import TableSettings from './TableSettings';
 import FoulSettings from './FoulSettings';
 import PublicScreenGuide from './PublicScreenGuide';
@@ -301,7 +302,7 @@ const FixtureEngine = () => {
         setBusy(`rank:${name}`);
 
         try {
-            const draw = await api.get(`/forms/${formId}/fixture/draw`, { params: { category: name } });
+            const draw = await getFixtureDraw(formId, name);
             const sides = inPlayingOrder(draw.rounds);
             const decisive = draw.rounds?.grand_final ?? sides[sides.length - 1]?.[1];
             const champion = decisive?.[decisive.length - 1]?.matches?.[0]?.winner?.name ?? null;
@@ -629,16 +630,17 @@ const FixtureEngine = () => {
                 {/* Results by scanning the winner's registration code — once there
                     is a started category for a match to be waiting in. */}
                 {ready && anyStarted && (
-                    <div className="sm:ml-auto sm:pl-3 sm:border-l sm:border-gray-200 flex items-center gap-2">
+                    <div className="sm:ml-auto sm:pl-3 sm:border-l sm:border-gray-200 flex min-w-0 items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
+
                         <ResultScanner formId={formId} enabled compact />
                         {/* The same, on a page of its own — for a results desk. */}
                         <Link
                             to={`${base}/scan`}
                             title="Open the scan page — a full screen just for scanning winners"
                             aria-label="Open the scan page"
-                            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-gray-500 hover:border-regx-orange hover:text-regx-orange shrink-0"
+                            className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-md sm:rounded-lg border border-gray-200 text-gray-500 hover:border-regx-orange hover:text-regx-orange shrink-0"
                         >
-                            <Maximize2 className="w-4 h-4" />
+                            <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </Link>
                     </div>
                 )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../../../services/api';
 import { buildCategoryList } from '../../utils/sportSheets';
+import { cacheFixtureDraw, getFixtureDraw, invalidateFixtureDrawCache } from '../../utils/fixtureDrawCache';
 
 /**
  * The browser only talks to RegX. RegX talks to the fixture service with its
@@ -92,6 +93,7 @@ export const useFixtureState = (formId) => {
     const saveType = useCallback(async (fixtureType) => {
         try {
             apply(await api.put(`/forms/${formId}/fixture`, { fixtureType }));
+            invalidateFixtureDrawCache(formId);
             return { ok: true };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not save the fixture type') };
@@ -106,6 +108,7 @@ export const useFixtureState = (formId) => {
     const startCategory = useCallback(async (category, redraw = false) => {
         try {
             apply(await api.post(`/forms/${formId}/fixture/categories`, { category, redraw }));
+            invalidateFixtureDrawCache(formId, category);
             return { ok: true };
         } catch (error) {
             // Reload so a failed attempt's stored error shows on the card.
@@ -119,6 +122,7 @@ export const useFixtureState = (formId) => {
         try {
             const payload = await api.post(`/forms/${formId}/fixture/categories/late`, { category });
             apply(payload);
+            invalidateFixtureDrawCache(formId, category);
             return { ok: true, message: payload.message };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not add the late entries') };
@@ -129,6 +133,7 @@ export const useFixtureState = (formId) => {
     const resetCategory = useCallback(async (category) => {
         try {
             apply(await api.delete(`/forms/${formId}/fixture/categories`, { data: { category } }));
+            invalidateFixtureDrawCache(formId, category);
             return { ok: true };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not reset this category') };
@@ -148,6 +153,7 @@ export const useFixtureState = (formId) => {
     const completeCategory = useCallback(async (category) => {
         try {
             apply(await api.post(`/forms/${formId}/fixture/categories/complete`, { category }));
+            invalidateFixtureDrawCache(formId, category);
             return { ok: true };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not complete this category') };
@@ -157,6 +163,7 @@ export const useFixtureState = (formId) => {
     const completeSingleCategory = useCallback(async (category) => {
         try {
             apply(await api.post(`/forms/${formId}/fixture/categories/single`, { category }));
+            invalidateFixtureDrawCache(formId, category);
             return { ok: true };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not complete this single-competitor category') };
@@ -203,7 +210,7 @@ export const useDraw = (formId, category, enabled) => {
     const load = useCallback(() => {
         setState((current) => ({ ...current, loading: true, error: null }));
 
-        return api.get(`/forms/${formId}/fixture/draw`, { params: { category } })
+        return getFixtureDraw(formId, category)
             .then((payload) => setState(fromPayload(payload)))
             .catch((error) => setState((current) => ({ ...current, loading: false, error: messageOf(error, 'Could not load the draw') })));
     }, [formId, category]);
@@ -224,6 +231,7 @@ export const useDraw = (formId, category, enabled) => {
             });
 
             setState(fromPayload(payload));
+            cacheFixtureDraw(formId, category, payload);
             return { ok: true };
         } catch (error) {
             return refusal(error, 'Could not save the winner');
@@ -238,6 +246,7 @@ export const useDraw = (formId, category, enabled) => {
             });
 
             setState(fromPayload(payload));
+            cacheFixtureDraw(formId, category, payload);
             return { ok: true };
         } catch (error) {
             return refusal(error, 'Could not clear the result');
@@ -253,6 +262,7 @@ export const useDraw = (formId, category, enabled) => {
             const payload = await api.put(`/forms/${formId}/fixture/matches/${matchId}/fouls`, { category, playerId, fouls });
 
             setState(fromPayload(payload));
+            cacheFixtureDraw(formId, category, payload);
             return { ok: true, outcome: payload.outcome ?? {} };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not save the fouls') };
@@ -265,6 +275,7 @@ export const useDraw = (formId, category, enabled) => {
             const payload = await api.put(`/forms/${formId}/fixture/matches/${matchId}/table`, { category, table });
 
             setState(fromPayload(payload));
+            cacheFixtureDraw(formId, category, payload);
             return { ok: true };
         } catch (error) {
             return { ok: false, message: messageOf(error, 'Could not move the match') };

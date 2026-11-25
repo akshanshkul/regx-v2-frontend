@@ -48,8 +48,7 @@ const PAYMENT_STYLES = {
 };
 
 const selectClass =
-    'border border-gray-300 rounded-lg px-2.5 py-2 text-sm bg-white text-gray-700 focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
-
+    "max-w-full min-w-0 border border-gray-200 rounded-md sm:rounded-lg px-2 sm:px-2.5 py-1.5 sm:py-2 text-[10px] sm:text-xs text-gray-600 bg-white outline-none focus:border-regx-orange focus:ring-1 focus:ring-orange-100 transition-colors cursor-pointer";
 const formatDate = (value) =>
     parseServerDate(value).toLocaleString('en-US', {
         day: 'numeric',
@@ -423,10 +422,10 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
     const sportButtons =
         isSport && hasEntries
             ? [
-                  ['categories', 'Category list', ListOrdered, 'Every competitor grouped by category, as a spreadsheet'],
-                  ['weighin', 'Weigh-in sheet', Scale, 'Printable sheet with blank columns for actual weight'],
-                  ['fixtures', 'Create fixtures', Swords, 'Draw brackets from the competitors in each category'],
-              ]
+                ['categories', 'Category list', ListOrdered, 'Every competitor grouped by category, as a spreadsheet'],
+                ['weighin', 'Weigh-in sheet', Scale, 'Printable sheet with blank columns for actual weight'],
+                ['fixtures', 'Create fixtures', Swords, 'Draw brackets from the competitors in each category'],
+            ]
             : [];
 
     const dialog = confirming && (
@@ -442,8 +441,8 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                             {confirming.kind === 'reset'
                                 ? 'Reset all form entries?'
                                 : confirming.kind === 'unpaid'
-                                  ? `Hide ${formContext?.form?.unpaidCount ?? 0} unpaid registrations?`
-                                  : `Remove ${confirming.row.reference}?`}
+                                    ? `Hide ${formContext?.form?.unpaidCount ?? 0} unpaid registrations?`
+                                    : `Remove ${confirming.row.reference}?`}
                         </h3>
 
                         <p className="text-sm text-gray-600 mt-1.5">
@@ -523,91 +522,114 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                 />
             )}
             {/* Print and export — always the full filtered set, never one page */}
-            <div className="px-4 py-3 border-b border-gray-200 flex flex-wrap items-center gap-2">
-                <div className="mr-auto min-w-0">
-                    <p className="text-sm font-medium text-gray-900">
-                        {meta?.total ?? 0} registration{(meta?.total ?? 0) === 1 ? '' : 's'}
-                        {hasFilters && <span className="text-gray-400 font-normal"> matching your filters</span>}
-                    </p>
 
-                    {chosenParameters.length > 0 && (
-                        <p className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5 truncate">
-                            <Filter className="w-3 h-3 shrink-0" />
-                            {chosenParameters
-                                .map(([key, value]) => {
-                                    const parameter = (filters?.parameters ?? []).find((p) => p.key === key);
-                                    const option = parameter?.options.find((o) => o.value === value);
+            <div className="px-2.5 py-2.5 sm:px-3 sm:py-3 md:px-4 border-b border-gray-200">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
 
-                                    return `${parameter?.label ?? key}: ${option?.label ?? value}`;
-                                })
-                                .join('  ·  ')}
+                    {/* Registration count and active filters */}
+                    <div className="flex-[1_1_180px] min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                            {meta?.total ?? 0} registration{(meta?.total ?? 0) === 1 ? '' : 's'}
+                            {hasFilters && (
+                                <span className="text-gray-400 font-normal ml-1">
+                                    matching filters
+                                </span>
+                            )}
                         </p>
+
+                        {chosenParameters.length > 0 && (
+                            <p className="text-[9px] sm:text-[11px] text-gray-500 flex items-center gap-1 mt-0.5 min-w-0">
+                                <Filter className="w-3 h-3 shrink-0" />
+                                <span className="truncate">
+                                    {chosenParameters
+                                        .map(([key, value]) => {
+                                            const parameter = (filters?.parameters ?? []).find((p) => p.key === key);
+                                            const option = parameter?.options.find((o) => o.value === value);
+                                            return `${parameter?.label ?? key}: ${option?.label ?? value}`;
+                                        })
+                                        .join(' · ')}
+                                </span>
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Category / fixture actions */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        {sportButtons.map(([kind, label, Icon, hint]) => (
+                            <button
+                                key={kind}
+                                type="button"
+                                title={hint}
+                                onClick={() => runExport(kind)}
+                                disabled={busy !== null}
+                                className="inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-orange-200 bg-orange-50/50 text-[10px] sm:text-xs md:text-sm font-medium text-regx-orange hover:bg-orange-50 transition-colors disabled:opacity-40 whitespace-nowrap"
+                            >
+                                {busy === kind ? (
+                                    <Loader2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-spin" />
+                                ) : (
+                                    <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                )}
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Separator */}
+                    {sportButtons.length > 0 && exportButtons.length > 0 && (
+                        <span className="hidden sm:block w-px h-5 bg-gray-200" />
                     )}
-                </div>
 
-                {sportButtons.map(([kind, label, Icon, hint]) => (
-                    <button
-                        key={kind}
-                        type="button"
-                        title={hint}
-                        onClick={() => runExport(kind)}
-                        disabled={busy !== null}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-regx-orange/30 bg-orange-50/50 text-sm font-medium text-regx-orange hover:bg-orange-50 transition-colors disabled:opacity-40"
-                    >
-                        {busy === kind ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                            <Icon className="w-3.5 h-3.5" />
+                    {/* Print / export actions */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        {exportButtons.map(([kind, label, Icon]) => (
+                            <button
+                                key={kind}
+                                type="button"
+                                onClick={() => runExport(kind)}
+                                disabled={busy !== null || (meta?.total ?? 0) === 0}
+                                className="inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-gray-200 text-[10px] sm:text-xs md:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors disabled:opacity-40 whitespace-nowrap"
+                            >
+                                {busy === kind ? (
+                                    <Loader2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-spin" />
+                                ) : (
+                                    <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                )}
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Destructive actions */}
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 sm:ml-auto">
+                        {(formContext?.form?.unpaidCount ?? 0) > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setConfirming({ kind: 'unpaid' })}
+                                disabled={working}
+                                title="Hide registrations whose fee is pending, failed or abandoned"
+                                className="inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-md sm:rounded-lg border border-red-200 bg-white text-[10px] sm:text-xs md:text-sm font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 whitespace-nowrap"
+                            >
+                                <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                Hide unpaid ({formContext.form.unpaidCount})
+                            </button>
                         )}
-                        {label}
-                    </button>
-                ))}
 
-                {sportButtons.length > 0 && <span className="w-px h-6 bg-gray-200 mx-1" />}
-
-                {exportButtons.map(([kind, label, Icon]) => (
-                    <button
-                        key={kind}
-                        type="button"
-                        onClick={() => runExport(kind)}
-                        disabled={busy !== null || (meta?.total ?? 0) === 0}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors disabled:opacity-40 disabled:hover:border-gray-200 disabled:hover:text-gray-700"
-                    >
-                        {busy === kind ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                            <Icon className="w-3.5 h-3.5" />
-                        )}
-                        {label}
-                    </button>
-                ))}
-
-                <span className="w-px h-6 bg-gray-200 mx-1" />
-
-                {(formContext?.form?.unpaidCount ?? 0) > 0 && (
                         <button
                             type="button"
-                            onClick={() => setConfirming({ kind: 'unpaid' })}
-                            disabled={working}
-                            title="Hide registrations whose fee is pending, failed or abandoned"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40"
+                            onClick={() => setConfirming({ kind: 'reset' })}
+                            disabled={working || (meta?.total ?? 0) === 0}
+                            title="Hide every registration on this form. The data is kept."
+                            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-md sm:rounded-lg border border-red-200 text-[10px] sm:text-xs md:text-sm font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 whitespace-nowrap"
                         >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Hide unpaid ({formContext.form.unpaidCount})
+                            <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                            Reset form data
                         </button>
-                    )}
+                    </div>
 
-                <button
-                    type="button"
-                    onClick={() => setConfirming({ kind: 'reset' })}
-                    disabled={working || (meta?.total ?? 0) === 0}
-                    title="Hide every registration on this form. The data is kept."
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
-                >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Reset form data
-                </button>
+                </div>
             </div>
+
+
 
             {/*
               * Nothing was destroyed, so say so and offer the way back. Without
@@ -679,11 +701,10 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                             key={value || 'all'}
                             type="button"
                             onClick={() => setReviewFilter(value)}
-                            className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                                reviewFilter === value
-                                    ? 'border-regx-orange bg-orange-50 text-regx-orange'
-                                    : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                            }`}
+                            className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${reviewFilter === value
+                                ? 'border-regx-orange bg-orange-50 text-regx-orange'
+                                : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                                }`}
                         >
                             {label}
                             {count !== null && (
@@ -695,115 +716,143 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
             )}
 
             {/* Search and filters */}
-            <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[200px]">
-                    <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search reference, name, team, email…"
-                        className="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
-                    />
+
+            <div className="p-2.5 sm:p-3 md:p-4 border-b border-gray-200 space-y-2.5 sm:space-y-3">
+
+                {/* Search + Rows per page */}
+                <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2" />
+
+                        <input
+                            type="search"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Search name, team, email, reference..."
+                            className="w-full border border-gray-200 rounded-md sm:rounded-lg pl-8 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 text-xs sm:text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none transition-colors"
+                        />
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 hidden sm:block" />
+
+                        <select
+                            value={perPage}
+                            onChange={(e) => setPerPage(Number(e.target.value))}
+                            className="border border-gray-200 rounded-md sm:rounded-lg px-1.5 sm:px-2 py-2 sm:py-2.5 text-[10px] sm:text-xs text-gray-600 bg-white outline-none focus:border-regx-orange"
+                            aria-label="Rows per page"
+                        >
+                            {pageSizes.map((size) => (
+                                <option key={size} value={size}>
+                                    {size} / page
+                                </option>
+                            ))}
+                        </select>
+                    </div>
                 </div>
 
-                {participantTypes.length > 1 && (
-                    <select
-                        value={participantType}
-                        onChange={(e) => setParticipantType(e.target.value)}
-                        className={selectClass}
-                        aria-label="Filter by entry type"
-                    >
-                        <option value="">All entry types</option>
-                        {participantTypes.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
-                )}
+                {/* Dynamic Filters */}
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
 
-                {(filters?.paymentStatuses?.length ?? 0) > 1 && (
-                    <select
-                        value={payment}
-                        onChange={(e) => setPayment(e.target.value)}
-                        className={selectClass}
-                        aria-label="Filter by payment status"
-                    >
-                        <option value="">All payments</option>
-                        {filters.paymentStatuses.map((value) => (
-                            <option key={value} value={value} className="capitalize">
-                                {value.replace('_', ' ')}
-                            </option>
-                        ))}
-                    </select>
-                )}
+                    {participantTypes.length > 1 && (
+                        <select
+                            value={participantType}
+                            onChange={(e) => setParticipantType(e.target.value)}
+                            className={selectClass}
+                            aria-label="Filter by entry type"
+                        >
+                            <option value="">All entry types</option>
+                            {participantTypes.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    )}
 
-                {(filters?.statuses?.length ?? 0) > 1 && (
-                    <select
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                        className={selectClass}
-                        aria-label="Filter by status"
-                    >
-                        <option value="">All statuses</option>
-                        {filters.statuses.map((value) => (
-                            <option key={value} value={value} className="capitalize">
-                                {value.replace('_', ' ')}
-                            </option>
-                        ))}
-                    </select>
-                )}
+                    {(filters?.paymentStatuses?.length ?? 0) > 1 && (
+                        <select
+                            value={payment}
+                            onChange={(e) => setPayment(e.target.value)}
+                            className={selectClass}
+                            aria-label="Filter by payment status"
+                        >
+                            <option value="">All payments</option>
+                            {filters.paymentStatuses.map((value) => (
+                                <option key={value} value={value} className="capitalize">
+                                    {value.replace('_', ' ')}
+                                </option>
+                            ))}
+                        </select>
+                    )}
 
-                {/* Filters the server found in this form's own answers — a
-                    tournament gets weight class and hand, a conference gets
-                    whatever it actually asked. */}
-                {(filters?.parameters ?? []).map((parameter) => (
-                    <select
-                        key={parameter.key}
-                        value={parameters[parameter.key] ?? ''}
-                        onChange={(e) => chooseParameter(parameter.key, e.target.value)}
-                        aria-label={`Filter by ${parameter.label}`}
-                        className={`${selectClass} ${
-                            parameters[parameter.key] ? 'border-regx-orange text-regx-orange' : ''
-                        }`}
-                    >
-                        <option value="">All {parameter.label.toLowerCase()}</option>
-                        {parameter.options.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label} ({option.count})
-                            </option>
-                        ))}
-                    </select>
-                ))}
+                    {(filters?.statuses?.length ?? 0) > 1 && (
+                        <select
+                            value={status}
+                            onChange={(e) => setStatus(e.target.value)}
+                            className={selectClass}
+                            aria-label="Filter by status"
+                        >
+                            <option value="">All statuses</option>
+                            {filters.statuses.map((value) => (
+                                <option key={value} value={value} className="capitalize">
+                                    {value.replace('_', ' ')}
+                                </option>
+                            ))}
+                        </select>
+                    )}
 
+                    {/* Dynamic answer filters */}
+                    {(filters?.parameters ?? []).map((parameter) => (
+                        <select
+                            key={parameter.key}
+                            value={parameters[parameter.key] ?? ''}
+                            onChange={(e) => chooseParameter(parameter.key, e.target.value)}
+                            aria-label={`Filter by ${parameter.label}`}
+                            className={`${selectClass} ${parameters[parameter.key]
+                                ? 'border-regx-orange text-regx-orange bg-orange-50/30'
+                                : ''
+                                }`}
+                        >
+                            <option value="">
+                                All {parameter.label.toLowerCase()}
+                            </option>
+
+                            {parameter.options.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label} ({option.count})
+                                </option>
+                            ))}
+                        </select>
+                    ))}
+
+                    {/* Clear filters */}
+                    {hasFilters && (
+                        <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 sm:py-2 text-[10px] sm:text-xs font-medium text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors whitespace-nowrap"
+                        >
+                            <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                            Clear filters
+                        </button>
+                    )}
+                </div>
+
+                {/* Active filter indicator */}
                 {hasFilters && (
-                    <button
-                        type="button"
-                        onClick={clearFilters}
-                        className="inline-flex items-center gap-1 px-2.5 py-2 text-sm text-gray-500 hover:text-gray-900"
-                    >
-                        <X className="w-3.5 h-3.5" />
-                        Clear
-                    </button>
+                    <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-gray-500">
+                        <Filter className="w-3 h-3 shrink-0" />
+                        <span>Filters applied</span>
+                        <span className="w-1 h-1 rounded-full bg-orange-400" />
+                        <span className="text-regx-orange font-medium">
+                            Showing filtered results
+                        </span>
+                    </div>
                 )}
 
-                <div className="flex items-center gap-1.5 text-sm text-gray-500 ml-auto">
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <select
-                        value={perPage}
-                        onChange={(e) => setPerPage(Number(e.target.value))}
-                        className={selectClass}
-                        aria-label="Rows per page"
-                    >
-                        {pageSizes.map((size) => (
-                            <option key={size} value={size}>
-                                {size} / page
-                            </option>
-                        ))}
-                    </select>
-                </div>
             </div>
+
 
             {isEmpty ? (
                 <div className="p-12 text-center">
@@ -828,9 +877,8 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                         <button
                                             type="button"
                                             onClick={() => toggleSort(key)}
-                                            className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider ${
-                                                sort === key ? 'text-regx-orange' : 'text-gray-500 hover:text-gray-700'
-                                            }`}
+                                            className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider ${sort === key ? 'text-regx-orange' : 'text-gray-500 hover:text-gray-700'
+                                                }`}
                                         >
                                             {label}
                                             {sort === key ? (
@@ -895,12 +943,11 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
 
                                             <td className="px-4 py-3">
                                                 <span
-                                                    className={`text-[11px] px-2 py-0.5 rounded border capitalize ${
-                                                        row.payment_status === 'paid' && row.payment_method === 'cash'
-                                                            ? 'bg-teal-50 text-teal-700 border-teal-200'
-                                                            : PAYMENT_STYLES[row.payment_status] ??
-                                                              'bg-gray-100 text-gray-600 border-gray-200'
-                                                    }`}
+                                                    className={`text-[11px] px-2 py-0.5 rounded border capitalize ${row.payment_status === 'paid' && row.payment_method === 'cash'
+                                                        ? 'bg-teal-50 text-teal-700 border-teal-200'
+                                                        : PAYMENT_STYLES[row.payment_status] ??
+                                                        'bg-gray-100 text-gray-600 border-gray-200'
+                                                        }`}
                                                 >
                                                     {row.payment_status?.replace('_', ' ')}
                                                     {row.payment_status === 'paid' && row.payment_method
@@ -1072,11 +1119,10 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                     type="button"
                                     onClick={() => setPage(number)}
                                     aria-current={number === page ? 'page' : undefined}
-                                    className={`min-w-[32px] h-8 px-2 rounded-lg text-sm border transition-colors ${
-                                        number === page
-                                            ? 'bg-regx-orange text-white border-regx-orange'
-                                            : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                                    }`}
+                                    className={`min-w-[32px] h-8 px-2 rounded-lg text-sm border transition-colors ${number === page
+                                        ? 'bg-regx-orange text-white border-regx-orange'
+                                        : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                                        }`}
                                 >
                                     {number}
                                 </button>

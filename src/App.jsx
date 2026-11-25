@@ -61,6 +61,7 @@ const FormRedirect = lazy(() => import('./dashboard/pages/FormRedirect'));
 const FixtureEngine = lazy(() => import('./dashboard/pages/fixtures/FixtureEngine'));
 const FixtureCategory = lazy(() => import('./dashboard/pages/fixtures/FixtureCategory'));
 const ScanStation = lazy(() => import('./dashboard/pages/fixtures/ScanStation'));
+const CustomFixtureResults = lazy(() => import('./dashboard/pages/fixtures/CustomFixtureResults'));
 const PublicFixtureScreen = lazy(() => import('./fixtures/PublicFixtureScreen'));
 const RefereeScreen = lazy(() => import('./fixtures/RefereeScreen'));
 const MyEventScreen = lazy(() => import('./fixtures/MyEventScreen'));
@@ -360,6 +361,7 @@ function AppRoutes() {
         <Route path="fixture" element={<FixtureEngine />} />
         {/* A results desk: just the scan box. Listed before :category so it wins. */}
         <Route path="fixture/scan" element={<ScanStation />} />
+        <Route path="fixture/custom-results" element={<CustomFixtureResults />} />
         <Route path="fixture/:category" element={<FixtureCategory />} />
       </Route>
       <Route path="/events/:eventId/form/:formId/fixture" element={<RequireAuth><DashboardLayout /></RequireAuth>}>

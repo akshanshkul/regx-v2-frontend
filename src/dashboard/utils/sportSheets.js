@@ -38,6 +38,22 @@ export const flattenEntries = (submissions) => {
     return rows;
 };
 
+/** Index each registration-grid row by the fixture service's stable player id. */
+export const indexFixtureSubmissionEntries = (submissions) => {
+    const entriesByPlayerId = new Map();
+
+    submissions.forEach((submission) => {
+        (submission.entries ?? []).forEach((grid) => {
+            grid.rows.forEach((entry, index) => {
+                const playerId = `${submission.reference}:${grid.key ?? 'entries'}:${index + 1}`.slice(0, 100);
+                entriesByPlayerId.set(playerId, { submission, grid, entry });
+            });
+        });
+    });
+
+    return entriesByPlayerId;
+};
+
 /** The column labels that appear across every grid, in first-seen order. */
 export const entryColumnLabels = (submissions) => {
     const labels = [];

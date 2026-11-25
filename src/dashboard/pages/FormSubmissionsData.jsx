@@ -48,79 +48,82 @@ const FormSubmissionsData = () => {
     return (
         <div className=" mx-auto space-y-5 pb-12">
             {/* Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
+
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
+
+                {/* Title section */}
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     <button
                         onClick={() => navigate(eventId ? `/events/${encodeId(eventId)}` : '/dashboard/my-events')}
                         aria-label="Back to the event"
                         disabled={!eventId && !form}
-                        className="p-2 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors shrink-0 disabled:opacity-40"
+                        className="p-1.5 sm:p-2 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors shrink-0 disabled:opacity-40"
                     >
-                        <ArrowLeft className="w-5 h-5" />
+                        <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
 
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                         {form ? (
                             <>
-                                <h1 className="text-xl font-bold text-gray-900 truncate">{form.name}</h1>
-                                <p className="text-sm text-gray-500 truncate">
-                                    {[event?.title, event?.subtype ?? event?.type].filter(Boolean).join(' · ') ||
-                                        'Registrations'}
+                                <h1 className="text-base sm:text-lg md:text-xl font-bold text-gray-900 truncate">
+                                    {form.name}
+                                </h1>
+                                <p className="text-[11px] sm:text-xs md:text-sm text-gray-500 truncate mt-0.5">
+                                    {[event?.title, event?.subtype ?? event?.type].filter(Boolean).join(' · ') || 'Registrations'}
                                 </p>
                             </>
                         ) : (
                             <>
-                                {/* The title comes with the first page of data, not before it. */}
-                                <Skeleton className="h-6 w-56 mb-1.5" />
-                                <Skeleton className="h-4 w-40" />
+                                <Skeleton className="h-5 sm:h-6 w-40 sm:w-56 mb-1.5" />
+                                <Skeleton className="h-3.5 sm:h-4 w-28 sm:w-40" />
                             </>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Action buttons */}
+                <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 lg:shrink-0">
+
                     {form?.slug && form.status === 'published' && (
                         <a
                             href={`/form/${form.slug}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors"
+                            className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-gray-200 text-[10px] sm:text-xs md:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors whitespace-nowrap"
                         >
-                            <ExternalLink className="w-4 h-4" />
+                            <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 shrink-0" />
                             Public form
                         </a>
                     )}
 
-                    {/* Many registrations at once, from a club's or federation's sheet. */}
                     {form?.status === 'published' && (
                         <button
                             type="button"
                             onClick={() => setImporting(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors"
+                            className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-gray-200 text-[10px] sm:text-xs md:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors whitespace-nowrap"
                         >
-                            <FileSpreadsheet className="w-4 h-4" />
+                            <FileSpreadsheet className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 shrink-0" />
                             Import
                         </button>
                     )}
 
-                    {/* Waits for the form to load, so a form whose event is still
-                        unknown is never sent to the standalone builder by mistake. */}
                     {(eventId || form) && (
                         <Link
                             to={
                                 eventId
                                     ? `/events/${encodeId(eventId)}/forms/${encodeId(formId)}`
-                                    // A form with no event has its builder under its own id.
                                     : `/forms/${encodeId(formId)}/builder`
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors"
+                            className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-gray-200 text-[10px] sm:text-xs md:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors whitespace-nowrap"
                         >
-                            <Settings2 className="w-4 h-4" />
+                            <Settings2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 shrink-0" />
                             Edit form
                         </Link>
                     )}
+
                 </div>
             </div>
+
 
             {/* Counts — a quick read before touching the filters */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -139,19 +142,30 @@ const FormSubmissionsData = () => {
     );
 };
 
+
+
 const Stat = ({ label, value, icon: Icon, capitalize = false }) => (
-    <div className="bg-white rounded-xl border border-gray-200 p-3.5">
-        <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">{label}</p>
+    <div className="bg-white rounded-md sm:rounded-xl border border-gray-200 p-2 sm:p-3.5 min-w-0 transition-colors hover:border-gray-300">
+
+        <p className="text-[8px] sm:text-[11px] font-semibold text-gray-400 uppercase tracking-wide sm:tracking-wider mb-0.5 sm:mb-1.5 truncate">
+            {label}
+        </p>
 
         {value === undefined || value === null ? (
-            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-3.5 sm:h-5 w-12 sm:w-20" />
         ) : (
-            <p className={`text-lg font-bold text-gray-900 flex items-center gap-1.5 ${capitalize ? 'capitalize' : ''}`}>
-                {Icon && <Icon className="w-4 h-4 text-gray-300" />}
-                {value === '' ? '—' : value}
+            <p className={`text-xs sm:text-lg font-bold text-gray-900 flex items-center gap-1 sm:gap-1.5 min-w-0 ${capitalize ? 'capitalize' : ''}`}>
+                {Icon && (
+                    <Icon className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
+                )}
+
+                <span className="truncate">
+                    {value === '' ? '—' : value}
+                </span>
             </p>
         )}
     </div>
 );
+
 
 export default FormSubmissionsData;

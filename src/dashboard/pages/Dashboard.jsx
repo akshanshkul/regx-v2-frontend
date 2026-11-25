@@ -196,7 +196,7 @@ const Dashboard = () => {
             {/* Charts Row */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col">
-                    <div className="flex justify-between items-center mb-4">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
                         <h3 className="font-semibold text-gray-900 text-sm xl:text-base">Registration Trend</h3>
 
                         <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ const Dashboard = () => {
                             <select
                                 value={formId}
                                 onChange={(e) => setFormId(e.target.value)}
-                                className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 outline-none max-w-[9rem] truncate"
+                                className="text-xs appearance-none text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 outline-none max-w-[9rem] truncate"
                             >
                                 <option value="all">All forms</option>
                                 {(trend?.forms ?? []).map((form) => (
@@ -215,7 +215,7 @@ const Dashboard = () => {
                             <select
                                 value={period}
                                 onChange={(e) => setPeriod(e.target.value)}
-                                className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 outline-none"
+                                className="text-xs appearance-none text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 outline-none"
                             >
                                 {TREND_PERIODS.map((option) => (
                                     <option key={option.value} value={option.value}>{option.label}</option>

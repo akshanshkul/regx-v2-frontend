@@ -135,7 +135,7 @@ const DonutChart = ({ items }) => {
 
     return (
         <div className="flex h-[250px] w-full items-center justify-center gap-3">
-            <svg role="img" aria-label={`Registrations by category, ${total} total`} viewBox="0 0 160 160" className="h-40 w-40 shrink-0">
+            <svg role="img" aria-label={`Registrations by category, ${total} total`} viewBox="0 0 160 160" className="h-24 w-24 sm:h-32 sm:w-32 md:h-40 md:w-40 shrink-0">
                 <circle cx="80" cy="80" r={radius} fill="none" stroke="#f3f4f6" strokeWidth="18" />
                 {segments.map(({ item, index, length, offset }) => {
                     if (length === 0) return null;

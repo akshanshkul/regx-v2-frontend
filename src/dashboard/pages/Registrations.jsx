@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, MoreVertical, ExternalLink, X, Trash2, Edit, FileText, Loader2, Calendar,
-    Sparkles, PenLine,
+    Sparkles, PenLine, Settings
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
@@ -23,7 +23,7 @@ const PAGE_SIZE = 10;
 
 const Registrations = () => {
     const navigate = useNavigate();
-    
+
     const dispatch = useDispatch();
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -66,10 +66,10 @@ const Registrations = () => {
     const [newStatus, setNewStatus] = useState('');
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [showTrash, setShowTrash] = useState(false);
-    
+
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
-    
+
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -82,7 +82,7 @@ const Registrations = () => {
     }, []);
 
     const getStatusColor = (status) => {
-        switch((status || '').toLowerCase()) {
+        switch ((status || '').toLowerCase()) {
             case 'published':
             case 'live': return 'bg-green-50 text-green-600';
             case 'draft': return 'bg-gray-100 text-gray-600';
@@ -101,7 +101,7 @@ const Registrations = () => {
         e.stopPropagation();
         setActiveMenuId(null);
         setSelectedForm(form);
-        
+
         if (action === 'go') {
             navigate(`/forms/${encodeId(form.id)}`);
         } else if (action === 'status') {
@@ -135,7 +135,7 @@ const Registrations = () => {
             setDeleteModalOpen(false);
 
             // A form that was only switched off is still listed, with a new status.
-            if (!result.deleted) dispatch(fetchFormsList({ force: true })).catch(() => {});
+            if (!result.deleted) dispatch(fetchFormsList({ force: true })).catch(() => { });
         } catch (err) {
             toast.error(typeof err === 'string' ? err : err?.message || 'Failed to delete form.');
         } finally {
@@ -194,7 +194,7 @@ const Registrations = () => {
                 <div className="flex items-center gap-2 shrink-0">
                     <button
                         onClick={() => setShowTrash(true)}
-                        className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 text-gray-700 rounded-lg font-medium hover:border-regx-orange hover:text-regx-orange transition-colors"
+                        className="flex items-center gap-1.5 px-2 py-1.5 text-xs sm:gap-2 sm:px-3 sm:py-2 md:px-3 md:py-2 lg:px-4 lg:py-2.5 lg:text-sm border border-gray-200 text-gray-700 rounded-lg font-medium hover:border-regx-orange hover:text-regx-orange transition-colors"
                     >
                         <Trash2 className="w-4 h-4" />
                         Deleted forms
@@ -206,7 +206,7 @@ const Registrations = () => {
                             dispatch(fetchEvents());
                             setStarting({ eventId: '' });
                         }}
-                        className="flex items-center gap-2 bg-regx-orange hover:bg-orange-600 text-white px-4 py-2.5 rounded-lg font-medium transition-colors shrink-0"
+                        className="flex items-center gap-1.5 bg-regx-orange hover:bg-orange-600 text-white px-2 py-1.5 text-xs sm:gap-2 sm:px-3 sm:py-2 md:px-3 md:py-2 lg:px-4 lg:py-2.5 lg:text-sm rounded-lg font-medium transition-colors  cursor-pointer shrink-0"
                     >
                         <Plus className="w-5 h-5" />
                         Create New Form
@@ -218,7 +218,7 @@ const Registrations = () => {
                 <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="relative max-w-md w-full">
                         <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input 
+                        <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => {
@@ -231,8 +231,9 @@ const Registrations = () => {
                     </div>
                 </div>
 
-                <div className="min-h-[300px] overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                <div className="w-full overflow-x-auto">
+                    <table className="w-full min-w-[650px] text-left">
+
                         <thead>
                             <tr className="bg-gray-50 border-b border-gray-200">
                                 <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Form Name</th>
@@ -269,92 +270,133 @@ const Registrations = () => {
                                 </tr>
                             )}
 
+
+
                             {!isLoading && paginatedForms.map((form) => (
-                                <tr 
-                                    key={form.id} 
+                                <tr
+                                    key={form.id}
                                     onClick={(e) => handleNavigateToForm(e, form.id)}
-                                    className="hover:bg-gray-50 transition-colors cursor-pointer group"
+                                    className="group cursor-pointer transition-colors hover:bg-orange-50/40"
                                 >
-                                    <td className="px-6 py-4">
-                                        <div className="flex flex-col">
-                                            <span className="font-semibold text-gray-900 text-sm group-hover:text-regx-orange transition-colors">
+                                    {/* Form Name */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4">
+                                        <div className="flex flex-col min-w-0 max-w-[180px] sm:max-w-[220px]">
+                                            <span className="font-semibold text-gray-900 text-[11px] sm:text-xs md:text-sm truncate group-hover:text-regx-orange">
                                                 {form.name}
                                             </span>
                                             {form.description && (
-                                                <span className="text-xs text-gray-500 line-clamp-1 mt-0.5" title={form.description}>
+                                                <span className="text-[9px] sm:text-[10px] md:text-xs text-gray-500 mt-0.5 line-clamp-1">
                                                     {form.description}
                                                 </span>
                                             )}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4">
+
+                                    {/* Event */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4">
                                         {form.event_id ? (
-                                            <span className="text-sm text-gray-600 inline-flex items-center gap-1.5">
-                                                <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                                                {form.event_name || `Event ${form.event_id}`}
-                                            </span>
+                                            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                                                <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-500 shrink-0" />
+                                                <span className="text-[10px] sm:text-xs md:text-sm text-gray-700 truncate max-w-[100px] sm:max-w-[150px]">
+                                                    {form.event_name || `Event ${form.event_id}`}
+                                                </span>
+                                            </div>
                                         ) : (
-                                            <span className="text-xs text-gray-500 bg-gray-100 rounded px-2 py-0.5">
+                                            <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md bg-gray-100 text-[9px] sm:text-[10px] md:text-xs font-medium text-gray-600">
                                                 Standalone
                                             </span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className="text-sm text-gray-700 capitalize">{form.registration_type || 'General'}</span>
+
+                                    {/* Registration Type */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4">
+                                        <span className="inline-flex px-1.5 sm:px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[9px] sm:text-[10px] md:text-xs font-semibold capitalize whitespace-nowrap">
+                                            {form.registration_type || 'General'}
+                                        </span>
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className="inline-flex items-center justify-center px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700">
+
+                                    {/* Submissions */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4">
+                                        <span className="text-[11px] sm:text-xs md:text-sm font-bold text-gray-900 tabular-nums">
                                             {form.submission_count || 0}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${getStatusColor(form.status)}`}>
+
+                                    {/* Status */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4">
+                                        <span className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] md:text-xs font-semibold whitespace-nowrap ${getStatusColor(form.status)}`}>
+                                            <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-current" />
                                             {form.status}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className="text-sm text-gray-600">
-                                            {new Date(form.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) || '-'}
+
+                                    {/* Created Date */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4 whitespace-nowrap">
+                                        <span className="text-[10px] sm:text-xs md:text-sm text-gray-600">
+                                            {form.created_at && !isNaN(new Date(form.created_at).getTime())
+                                                ? new Date(form.created_at).toLocaleDateString('en-IN', {
+                                                    day: '2-digit',
+                                                    month: 'short',
+                                                    year: 'numeric'
+                                                })
+                                                : '-'}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-right">
-                                        <div 
+
+                                    {/* Actions */}
+                                    <td className="px-2 py-2 sm:px-3 sm:py-3 md:px-4 md:py-4 text-right">
+                                        <div
                                             className="relative inline-block text-left"
                                             ref={activeMenuId === form.id ? menuRef : null}
                                         >
                                             <button
+                                                type="button"
+                                                aria-label={`Actions for ${form.name}`}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     setActiveMenuId(activeMenuId === form.id ? null : form.id);
                                                 }}
-                                                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none"
+                                                className="p-1 sm:p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                                             >
-                                                <MoreVertical className="w-5 h-5" />
+                                                <MoreVertical className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                                             </button>
 
                                             {activeMenuId === form.id && (
-                                                <div className="origin-top-right absolute right-0 mt-2 w-48 rounded-xl shadow-lg bg-white ring-1 ring-black ring-opacity-5 divide-y divide-gray-100 focus:outline-none z-50">
-                                                    <div className="py-1">
+                                                <div
+                                                    className="absolute right-0 top-full mt-1.5 w-40 sm:w-48 rounded-lg bg-white shadow-xl ring-1 ring-black/5 border border-gray-100 z-50 overflow-hidden"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <div className="px-2.5 py-1.5 bg-gray-50 border-b border-gray-100">
+                                                        <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                                                            Form Actions
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="p-1">
                                                         <button
                                                             onClick={(e) => handleActionClick(e, 'go', form)}
-                                                            className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2"
+                                                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs sm:text-sm text-gray-700 hover:bg-gray-50"
                                                         >
-                                                            <ExternalLink className="w-4 h-4 text-gray-400" />
+                                                            <ExternalLink className="w-3.5 h-3.5 text-gray-400" />
                                                             View / Edit
                                                         </button>
+
                                                         <button
                                                             onClick={(e) => handleActionClick(e, 'status', form)}
-                                                            className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2"
+                                                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs sm:text-sm text-gray-700 hover:bg-blue-50"
                                                         >
-                                                            <span className="w-2 h-2 rounded-full bg-blue-500 ml-1 mr-1"></span>
+                                                            <Settings className="w-3.5 h-3.5 text-blue-500" />
                                                             Change Status
                                                         </button>
+
+                                                        <div className="my-1 border-t border-gray-100" />
+
                                                         <button
                                                             onClick={(e) => handleActionClick(e, 'delete', form)}
-                                                            className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                                                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs sm:text-sm text-red-600 hover:bg-red-50"
                                                         >
-                                                            <Trash2 className="w-4 h-4 text-red-500" />
-                                                            Delete
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                            Delete Form
                                                         </button>
                                                     </div>
                                                 </div>
@@ -363,6 +405,8 @@ const Registrations = () => {
                                     </td>
                                 </tr>
                             ))}
+
+
                         </tbody>
                     </table>
                 </div>
@@ -389,11 +433,10 @@ const Registrations = () => {
                                 <button
                                     key={i}
                                     onClick={() => setCurrentPage(i + 1)}
-                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                                        currentPage === i + 1
-                                            ? 'bg-regx-orange text-white'
-                                            : 'text-gray-600 hover:bg-gray-100'
-                                    }`}
+                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === i + 1
+                                        ? 'bg-regx-orange text-white'
+                                        : 'text-gray-600 hover:bg-gray-100'
+                                        }`}
                                 >
                                     {i + 1}
                                 </button>
@@ -417,7 +460,7 @@ const Registrations = () => {
                     <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
                         <div className="flex justify-between items-center p-4 border-b border-gray-100">
                             <h3 className="font-bold text-gray-900 text-lg">Change Form Status</h3>
-                            <button onClick={() => setStatusModalOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5"/></button>
+                            <button onClick={() => setStatusModalOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
                         </div>
                         <div className="p-5 space-y-4">
                             <div>
@@ -432,7 +475,7 @@ const Registrations = () => {
                             </div>
                             <div>
                                 <label className="block text-xs text-gray-500 mb-1 font-medium">New Status</label>
-                                <select 
+                                <select
                                     value={newStatus}
                                     onChange={(e) => setNewStatus(e.target.value)}
                                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-regx-orange focus:ring-1 focus:ring-regx-orange"
@@ -444,14 +487,14 @@ const Registrations = () => {
                             </div>
                         </div>
                         <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
-                            <button 
+                            <button
                                 onClick={() => setStatusModalOpen(false)}
                                 disabled={isUpdatingStatus}
                                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
                             >
                                 Cancel
                             </button>
-                            <button 
+                            <button
                                 onClick={handleUpdateStatus}
                                 disabled={isUpdatingStatus || newStatus === selectedForm.status}
                                 className="px-4 py-2 text-sm font-medium text-white bg-regx-orange rounded-lg hover:bg-orange-600 disabled:opacity-70 disabled:cursor-not-allowed w-32 flex justify-center"
@@ -511,7 +554,7 @@ const Registrations = () => {
             {showTrash && (
                 <DeletedForms
                     onClose={() => setShowTrash(false)}
-                    onChanged={() => dispatch(fetchFormsList({ force: true })).catch(() => {})}
+                    onChanged={() => dispatch(fetchFormsList({ force: true })).catch(() => { })}
                 />
             )}
 
@@ -598,7 +641,7 @@ const Registrations = () => {
                     onClose={() => setPicking(null)}
                     onCreated={(form) => {
                         setPicking(null);
-                        dispatch(fetchFormsList({ force: true })).catch(() => {});
+                        dispatch(fetchFormsList({ force: true })).catch(() => { });
 
                         // Straight into the builder: a template is a starting
                         // point, and the next thing anybody does is change it.
