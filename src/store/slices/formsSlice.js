@@ -49,6 +49,7 @@ const FORMS_LIST_CHANGES = new Set([
     'forms/create/fulfilled',
     'forms/duplicate/fulfilled',
     'forms/update/fulfilled',
+    'forms/updatePublicDiscoverability/fulfilled',
     'forms/publish/fulfilled',
     'forms/delete/fulfilled',
     'forms/restore/fulfilled',
@@ -130,6 +131,18 @@ export const updateForm = createAsyncThunk(
             return response.data;
         } catch (error) {
             return rejectWithValue(readError(error, 'Failed to update the form'));
+        }
+    }
+);
+
+export const updatePublicDiscoverability = createAsyncThunk(
+    'forms/updatePublicDiscoverability',
+    async ({ formId, publicDiscoverable }, { rejectWithValue }) => {
+        try {
+            const response = await api.put(`/forms/${formId}`, { publicDiscoverable });
+            return response.data.data;
+        } catch (error) {
+            return rejectWithValue(readError(error, 'Failed to update public discovery'));
         }
     }
 );
@@ -609,6 +622,24 @@ const formsSlice = createSlice({
 
             .addCase(updateForm.fulfilled, (state, action) => {
                 state.current = { ...state.current, ...action.payload };
+            })
+            .addCase(updatePublicDiscoverability.fulfilled, (state, action) => {
+                const form = action.payload;
+                const id = String(form.id);
+
+                if (state.current && String(state.current.id) === id) {
+                    state.current = { ...state.current, ...form };
+                }
+
+                state.allForms = state.allForms.map((item) =>
+                    String(item.id) === id ? { ...item, ...form } : item
+                );
+
+                Object.keys(state.byEvent).forEach((eventId) => {
+                    state.byEvent[eventId] = state.byEvent[eventId].map((item) =>
+                        String(item.id) === id ? { ...item, ...form } : item
+                    );
+                });
             })
 
             .addCase(saveStructure.pending, (state) => {

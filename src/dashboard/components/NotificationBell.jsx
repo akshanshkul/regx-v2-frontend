@@ -79,7 +79,7 @@ const NotificationBell = () => {
             .then(({ items: latest }) => {
                 const newest = latest.find((n) => !n.read_at);
 
-                if (newest) toast(`${newest.title}: ${newest.message}`, { icon: '🔔', duration: 6000 });
+                if (newest) toast(`${newest.title}: ${newest.message}`, { icon: '🔔', duration: 3000 });
             })
             .catch(() => {});
     }, [unread, dispatch]);

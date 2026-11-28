@@ -25,7 +25,13 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
     const [name, setName] = useState('');
     const [fields, setFields] = useState({});
     const [importData, setImportData] = useState(true);
-    const [pricing, setPricing] = useState({ basePrice: 0, discountPercent: 0, perCategory: {} });
+    const [pricing, setPricing] = useState({
+        basePrice: 0,
+        discountType: 'percentage',
+        discountPercent: 0,
+        discountAmount: 0,
+        perCategory: {},
+    });
     const [creating, setCreating] = useState(false);
 
     // Where a new form can start from: a ready-made template, or a form that
@@ -54,7 +60,9 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
             setImportData(loaded.data?.default ?? true);
             setPricing({
                 basePrice: loaded.pricing?.basePrice ?? 0,
+                discountType: loaded.pricing?.discountType ?? 'percentage',
                 discountPercent: loaded.pricing?.discountPercent ?? 0,
+                discountAmount: loaded.pricing?.discountAmount ?? 0,
                 // Each age band starts at the fee the template suggests, so a
                 // form made without touching the prices matches the template.
                 perCategory: Object.fromEntries(
@@ -585,17 +593,61 @@ const Pricing = ({ config, value, onChange, enabled }) => (
 
             {config.mode === 'per_entry' && (
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Repeat-category discount (%)
-                    </label>
-                    <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={value.discountPercent}
-                        onChange={(e) => onChange({ ...value, discountPercent: e.target.value })}
-                        className={control}
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-medium text-gray-600">
+                            Repeat-category discount
+                        </label>
+                        <div className="inline-flex rounded-md border border-gray-200 p-0.5 bg-gray-50 text-[11px]">
+                            <button
+                                type="button"
+                                onClick={() => onChange({ ...value, discountType: 'percentage' })}
+                                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                                    (value.discountType || 'percentage') === 'percentage'
+                                        ? 'bg-white shadow-sm text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                % Percentage
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onChange({ ...value, discountType: 'flat' })}
+                                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                                    value.discountType === 'flat'
+                                        ? 'bg-white shadow-sm text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                ₹ Flat
+                            </button>
+                        </div>
+                    </div>
+                    {value.discountType === 'flat' ? (
+                        <div className="relative">
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">₹</span>
+                            <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={value.discountAmount ?? ''}
+                                onChange={(e) => onChange({ ...value, discountAmount: e.target.value })}
+                                className={`${control} pl-6`}
+                            />
+                        </div>
+                    ) : (
+                        <div className="relative">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                placeholder="0"
+                                value={value.discountPercent ?? ''}
+                                onChange={(e) => onChange({ ...value, discountPercent: e.target.value })}
+                                className={`${control} pr-7`}
+                            />
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
+                        </div>
+                    )}
                 </div>
             )}
         </div>

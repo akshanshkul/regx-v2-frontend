@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 import {
     fetchForm, saveStructure, publishForm, setSchema, clearCurrent, updateForm,
+    updatePublicDiscoverability,
     uploadFormImages, removeFormImage,
     selectCurrentForm,
     selectGateway, selectCurrentSchema, selectCurrentValidation, selectCurrentDatasets, selectCurrentEvent,
@@ -174,6 +175,7 @@ const FormBuilder = () => {
     // The section new fields are added to; null means "the last one".
     const [activeSection, setActiveSection] = useState(null);
     const [isPublishing, setIsPublishing] = useState(false);
+    const [isSavingDiscoverability, setIsSavingDiscoverability] = useState(false);
 
     // The name is a property of the form rather than of the canvas, so it saves
     // on its own — renaming should not require saving a half-finished draft.
@@ -523,6 +525,24 @@ const FormBuilder = () => {
         }
     };
 
+    const handleDiscoverabilityToggle = async () => {
+        setIsSavingDiscoverability(true);
+
+        try {
+            await dispatch(updatePublicDiscoverability({
+                formId,
+                publicDiscoverable: !formIsPublicDiscoverable,
+            })).unwrap();
+            toast.success(formIsPublicDiscoverable
+                ? 'Form hidden from public Discover.'
+                : 'Form enabled in public Discover.');
+        } catch (message) {
+            toast.error(message || 'Could not update public discovery.');
+        } finally {
+            setIsSavingDiscoverability(false);
+        }
+    };
+
     if (isLoading || !schema) {
         return (
             <div className="max-w-8xl mx-auto space-y-6">
@@ -542,6 +562,11 @@ const FormBuilder = () => {
     // The table reports the true total once it has loaded a page; until then the
     // count that came with the form itself is right.
     const submissionCount = submissionsMeta?.total ?? form?.submission_count ?? 0;
+    const formIsPublicDiscoverable = form?.effective_public_discoverable !== undefined
+        ? Boolean(form.effective_public_discoverable)
+        : form?.public_discoverable == null
+            ? Boolean(event?.public_discoverable)
+            : Boolean(Number(form.public_discoverable));
 
     const tabs = [
         ['details', 'Details', FileText],
@@ -654,6 +679,30 @@ const FormBuilder = () => {
                 </div>
 
                 <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-col items-start">
+                        <button
+                            type="button"
+                            onClick={handleDiscoverabilityToggle}
+                            disabled={isSavingDiscoverability}
+                            aria-pressed={formIsPublicDiscoverable}
+                            title={event?.public_discoverable
+                                ? 'This form inherits the event discovery setting until you change it.'
+                                : 'Only published forms enabled here appear in app Discover.'}
+                            className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors disabled:opacity-50 ${
+                                formIsPublicDiscoverable
+                                    ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100'
+                                    : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'
+                            }`}
+                        >
+                            <Globe className="w-4 h-4" />
+                            {isSavingDiscoverability
+                                ? 'Saving…'
+                                : formIsPublicDiscoverable ? 'In app Discover' : 'Hidden from Discover'}
+                        </button>
+                        <span className="mt-1 text-[11px] text-gray-400">
+                            Only published forms are listed.
+                        </span>
+                    </div>
                     <button
                         onClick={handleSave}
                         disabled={isSaving || !isDirty}

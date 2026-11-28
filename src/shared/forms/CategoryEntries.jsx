@@ -198,7 +198,10 @@ const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }
                                         {line.isRepeat ? (
                                             <span className="inline-flex items-center gap-1 text-green-700 font-medium">
                                                 <Tag className="w-3.5 h-3.5" />
-                                                Same category again — {line.discountPct}% off
+                                                Same category again —{' '}
+                                                {line.discountType === 'flat' || line.discountType === 'fixed' || (!line.discountPct && line.discount > 0)
+                                                    ? `₹${line.discount.toLocaleString('en-IN')} off`
+                                                    : `${line.discountPct}% off`}
                                             </span>
                                         ) : (
                                             line.label

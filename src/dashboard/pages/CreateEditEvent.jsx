@@ -16,7 +16,8 @@ import {
     Mail,
     Phone,
     LifeBuoy,
-    MessageCircle
+    MessageCircle,
+    Globe,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
@@ -84,6 +85,7 @@ const CreateEditEvent = () => {
         supportEmail: '',
         supportPhone: '',
         supportWhatsapp: '',
+        publicDiscoverable: false,
         status: 'Draft'
     });
     const [logoFile, setLogoFile] = useState(null);
@@ -139,6 +141,9 @@ const CreateEditEvent = () => {
             supportEmail: cachedEvent.support_email || '',
             supportPhone: cachedEvent.support_phone || '',
             supportWhatsapp: cachedEvent.support_whatsapp || '',
+            publicDiscoverable: cachedEvent.public_discoverable === true
+                || cachedEvent.public_discoverable === 1
+                || cachedEvent.public_discoverable === '1',
             status: cachedEvent.status || 'Draft'
         });
 
@@ -418,6 +423,29 @@ const CreateEditEvent = () => {
                                 ></textarea>
                             </div>
                         </div>
+
+                        <label className="flex items-start gap-3 p-4 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                name="publicDiscoverable"
+                                checked={formData.publicDiscoverable}
+                                onChange={(e) => setFormData((previous) => ({
+                                    ...previous,
+                                    publicDiscoverable: e.target.checked,
+                                }))}
+                                className="mt-1 h-4 w-4 accent-orange-500"
+                            />
+                            <span>
+                                <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                                    <Globe className="w-4 h-4 text-regx-orange" />
+                                    Show in public Discover
+                                </span>
+                                <span className="block mt-1 text-xs leading-5 text-gray-500">
+                                    Anyone can find this event in the app. Published forms inherit this
+                                    setting unless you switch off discovery for an individual form.
+                                </span>
+                            </span>
+                        </label>
                     </div>
 
                     {/* Date & Location */}

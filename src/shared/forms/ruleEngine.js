@@ -287,7 +287,9 @@ export const priceEntries = (schema, answers) => {
 
     const fieldsByKey = Object.fromEntries((schema.fields || []).map((f) => [f.key, f]));
     const basePrice = Number(config.basePrice || 0);
+    const discountType = config.discountType || 'percentage';
     const percent = Number(config.discountPercent || 0);
+    const flatAmount = Number(config.discountAmount ?? config.discountFlat ?? 0);
     const matchOn = config.matchOn || [];
     const columns = config.columns || [];
 
@@ -333,7 +335,14 @@ export const priceEntries = (schema, answers) => {
         const repeat = seen[key] || 0;
         seen[key] = repeat + 1;
 
-        const lineDiscount = repeat > 0 && percent > 0 ? Math.round(unit * (percent / 100) * 100) / 100 : 0;
+        let lineDiscount = 0;
+        if (repeat > 0) {
+            if (discountType === 'flat' || discountType === 'fixed') {
+                lineDiscount = Math.min(unit, Math.max(0, flatAmount));
+            } else if (percent > 0) {
+                lineDiscount = Math.round(unit * (percent / 100) * 100) / 100;
+            }
+        }
 
         lines.push({
             index,
@@ -341,7 +350,8 @@ export const priceEntries = (schema, answers) => {
             label: labelFor(entry),
             unitPrice: unit,
             isRepeat: repeat > 0,
-            discountPct: repeat > 0 ? percent : 0,
+            discountType,
+            discountPct: repeat > 0 && discountType === 'percentage' ? percent : 0,
             discount: lineDiscount,
             total: Math.round((unit - lineDiscount) * 100) / 100,
         });

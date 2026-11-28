@@ -1,23 +1,24 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { 
+import {
     Wallet,
     Coins,
-    LayoutDashboard, 
-    Calendar, 
-    PlusCircle, 
-    UserPlus, 
-    Users, 
-    CreditCard, 
-    IdCard, 
-    BarChart3, 
-    Trophy, 
-    Bell, 
-    Shield, 
-    Settings, 
+    LayoutDashboard,
+    Calendar,
+    PlusCircle,
+    UserPlus,
+    Users,
+    CreditCard,
+    IdCard,
+    BarChart3,
+    Trophy,
+    Bell,
+    Shield,
+    Settings,
+    Download,
     FileText,
     BookOpen,
-    LogOut 
+    LogOut
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '../../hooks/useAuth';
@@ -44,6 +45,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { path: '/dashboard/team-permissions', name: 'Team & Permissions', icon: <Shield className="w-5 h-5" /> },
         { path: '/dashboard/guide', name: 'Guide', icon: <BookOpen className="w-5 h-5" /> },
         { path: '/dashboard/settings', name: 'Profile & Settings', icon: <Settings className="w-5 h-5" /> },
+
     ];
 
     const baseClass = "flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium transition-colors mb-1";
@@ -54,12 +56,12 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         <>
             {/* Mobile overlay */}
             {isOpen && (
-                <div 
+                <div
                     className="fixed inset-0 bg-black/50 z-40 lg:hidden"
                     onClick={() => setIsOpen(false)}
                 />
             )}
-            
+
             {/* Sidebar */}
             <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-gray-200 z-50 transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'} flex flex-col`}>
                 <div className="h-16 flex items-center px-6 border-b border-gray-200">
@@ -67,7 +69,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                         Reg<span className="text-regx-orange">X</span>
                     </span>
                 </div>
-                
+
                 <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                     <nav className="flex flex-col">
                         {menuItems.map((item) => (
@@ -91,18 +93,24 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                 </div>
 
                 <div className="p-4 border-t border-gray-200">
-                    {/* <div className="bg-gradient-to-br from-regx-dark to-gray-900 rounded-xl p-4 mb-4 border border-gray-800">
-                        <div className="flex items-center gap-2 text-yellow-400 mb-2">
-                            <Trophy className="w-5 h-5" />
-                            <span className="font-bold text-sm">Upgrade to Pro</span>
-                        </div>
-                        <p className="text-xs text-gray-300 mb-3">Unlock more events, teams and advanced features.</p>
-                        <button className="w-full bg-regx-orange text-white text-sm font-medium py-2 rounded-lg hover:bg-orange-600 transition-colors">
-                            Upgrade Now
-                        </button>
-                    </div> */}
 
-                    <button 
+
+                    <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg mb-2 bg-regx-orange/10 border border-regx-orange/10">
+                        <div className="flex items-center gap-2.5">
+                            <Download className="w-5 h-5 text-regx-orange" />
+                            <span className="text-sm font-medium text-regx-orange">
+                                Download App
+                            </span>
+                        </div>
+
+                        <span className="text-[10px] font-medium text-regx-orange bg-regx-orange/10 px-2 py-1 rounded-md">
+                            Soon
+                        </span>
+                    </div>
+
+
+
+                    <button
                         onClick={logout}
                         className="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors w-full text-left text-sm"
                     >

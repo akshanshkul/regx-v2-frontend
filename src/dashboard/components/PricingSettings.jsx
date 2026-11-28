@@ -104,7 +104,10 @@ const GridPricing = ({ grid, schema, onChange, onSchemaChange }) => {
     const columns = config.columns || [];
 
     const basePrice = Number(config.basePrice || 0);
-    const discount = Number(config.discountPercent || 0);
+    const discountType = config.discountType || 'percentage';
+    const discountPercent = Number(config.discountPercent ?? 0);
+    const discountAmount = Number(config.discountAmount ?? 0);
+    const hasDiscount = discountType === 'flat' ? discountAmount > 0 : discountPercent > 0;
 
     // A column whose options can carry their own price — an age band that costs
     // less than the senior one.
@@ -218,17 +221,63 @@ const GridPricing = ({ grid, schema, onChange, onSchemaChange }) => {
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Repeat-category discount (%)
-                    </label>
-                    <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={config.discountPercent ?? 0}
-                        onChange={(e) => onChange({ discountPercent: Number(e.target.value) })}
-                        className={control}
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                        <label className="block text-sm font-medium text-gray-700">
+                            Repeat-category discount
+                        </label>
+                        <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50 text-xs">
+                            <button
+                                type="button"
+                                onClick={() => onChange({ discountType: 'percentage' })}
+                                className={`px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                                    discountType === 'percentage'
+                                        ? 'bg-white shadow-sm text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                % Percentage
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onChange({ discountType: 'flat' })}
+                                className={`px-2.5 py-0.5 rounded-md font-medium transition-colors ${
+                                    discountType === 'flat'
+                                        ? 'bg-white shadow-sm text-gray-900'
+                                        : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                ₹ Flat
+                            </button>
+                        </div>
+                    </div>
+                    {discountType === 'flat' ? (
+                        <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">₹</span>
+                            <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                placeholder="0"
+                                value={config.discountAmount ?? ''}
+                                onChange={(e) => onChange({ discountAmount: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                className={`${control} pl-7`}
+                            />
+                        </div>
+                    ) : (
+                        <div className="relative">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="0"
+                                value={config.discountPercent ?? ''}
+                                onChange={(e) => onChange({ discountPercent: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                className={`${control} pr-7`}
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">%</span>
+                        </div>
+                    )}
                     <p className="text-[11px] text-gray-500 mt-1">
                         Applied to every entry after the first that matches on the columns below.
                     </p>
@@ -271,7 +320,7 @@ const GridPricing = ({ grid, schema, onChange, onSchemaChange }) => {
                         })}
                     </div>
 
-                    {(config.matchOn || []).length === 0 && discount > 0 && (
+                    {(config.matchOn || []).length === 0 && hasDiscount && (
                         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2 inline-flex items-center gap-1.5">
                             <Info className="w-3.5 h-3.5 shrink-0" />
                             With nothing ticked no entry is ever a repeat, so the discount never applies.
@@ -363,7 +412,14 @@ const GridPricing = ({ grid, schema, onChange, onSchemaChange }) => {
             )}
 
             {/* What this actually adds up to */}
-            <Example basePrice={basePrice} discount={discount} matchOn={config.matchOn || []} columns={columns} />
+            <Example
+                basePrice={basePrice}
+                discountType={discountType}
+                discountPercent={discountPercent}
+                discountAmount={discountAmount}
+                matchOn={config.matchOn || []}
+                columns={columns}
+            />
         </div>
     );
 };
@@ -372,11 +428,15 @@ const GridPricing = ({ grid, schema, onChange, onSchemaChange }) => {
  * A worked example from the settings as they stand, so an organiser can see
  * what they have configured rather than work it out.
  */
-const Example = ({ basePrice, discount, matchOn, columns }) => {
+const Example = ({ basePrice, discountType, discountPercent, discountAmount, matchOn, columns }) => {
     if (basePrice <= 0) return null;
 
-    const repeat = Math.round(basePrice * (1 - discount / 100));
-    const grouped = matchOn.length > 0 && discount > 0;
+    const isFlat = discountType === 'flat';
+    const repeat = isFlat
+        ? Math.max(0, basePrice - discountAmount)
+        : Math.round(basePrice * (1 - discountPercent / 100));
+    const hasDiscount = isFlat ? discountAmount > 0 : discountPercent > 0;
+    const grouped = matchOn.length > 0 && hasDiscount;
 
     const names = matchOn
         .map((key) => columns.find((c) => c.key === key)?.label || key)
