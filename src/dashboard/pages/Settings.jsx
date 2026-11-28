@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Bell,
@@ -118,6 +118,7 @@ const paymentGatewayError = (error, fallback) => {
     const messages = error?.response?.data?.messages;
     return (messages && Object.values(messages).join(', '))
         || error?.response?.data?.message
+        || error?.message
         || fallback;
 };
 
@@ -129,6 +130,13 @@ const Settings = () => {
     const [gatewayKeyId, setGatewayKeyId] = useState('');
     const [gatewayKeySecret, setGatewayKeySecret] = useState('');
     const [gatewayWebhookSecret, setGatewayWebhookSecret] = useState('');
+    const [ssoSettings, setSsoSettings] = useState(null);
+    const [isLoadingSso, setIsLoadingSso] = useState(true);
+    const [isSavingSso, setIsSavingSso] = useState(false);
+    const [ssoError, setSsoError] = useState('');
+    const [ssoEmail, setSsoEmail] = useState('');
+    const [ssoEmployeeId, setSsoEmployeeId] = useState('');
+    const [ssoSecret, setSsoSecret] = useState('');
 
     const settings = useSelector(selectSettings);
     const options = useSelector(selectSettingsOptions);
@@ -149,6 +157,48 @@ const Settings = () => {
         dispatch(fetchEventTypes());
 
     }, [dispatch]);
+
+    const refreshSsoSettings = useCallback(async () => {
+        try {
+            const response = await api.get('/user/settings/sso');
+            if (!response?.success) throw new Error(response?.message || 'Failed to load SSO settings.');
+            setSsoSettings(response.data);
+            setSsoError('');
+        } catch (error) {
+            const message = paymentGatewayError(error, 'Failed to load SSO settings.');
+            setSsoError(message);
+            throw new Error(message);
+        } finally {
+            setIsLoadingSso(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        api.get('/user/settings/sso')
+            .then((response) => {
+                if (!response?.success) throw new Error(response?.message || 'Failed to load SSO settings.');
+                if (isMounted) {
+                    setSsoSettings(response.data);
+                    setSsoError('');
+                }
+            })
+            .catch((error) => {
+                if (isMounted) {
+                    const message = paymentGatewayError(error, 'Failed to load SSO settings.');
+                    setSsoError(message);
+                    toast.error(message);
+                }
+            })
+            .finally(() => {
+                if (isMounted) setIsLoadingSso(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
 
     const update = (key, value) => dispatch(setSetting({ key, value }));
 
@@ -205,6 +255,87 @@ const Settings = () => {
             toast.error(paymentGatewayError(error, 'Failed to remove payment gateway credentials.'));
         } finally {
             setIsSavingGateway(false);
+        }
+    };
+
+    const saveSsoSettings = async () => {
+        if (!ssoSettings) return;
+        setIsSavingSso(true);
+        try {
+            const response = await api.put('/user/settings/sso', {
+                enabled: ssoSettings.enabled,
+            });
+            if (!response?.success) throw new Error(response?.message || 'Failed to save SSO settings.');
+            await refreshSsoSettings();
+            toast.success(response.message || 'SSO settings saved.');
+        } catch (error) {
+            toast.error(paymentGatewayError(error, 'Failed to save SSO settings.'));
+        } finally {
+            setIsSavingSso(false);
+        }
+    };
+
+    const rotateSsoCredentials = async () => {
+        if (ssoSettings?.has_client_secret
+            && !window.confirm('Rotating the secret disables SSO and invalidates the current Upawa integration secret. Continue?')) {
+            return;
+        }
+
+        setIsSavingSso(true);
+        try {
+            const response = await api.post('/user/settings/sso/credentials');
+            if (!response?.success) throw new Error(response?.message || 'Could not create SSO credentials.');
+            setSsoSecret(response.data.client_secret);
+            await refreshSsoSettings();
+            toast.success('SSO client credentials are ready. Copy the secret now.');
+        } catch (error) {
+            toast.error(paymentGatewayError(error, 'Could not create SSO credentials.'));
+        } finally {
+            setIsSavingSso(false);
+        }
+    };
+
+    const addSsoIdentity = async (event) => {
+        event.preventDefault();
+        setIsSavingSso(true);
+        try {
+            const response = await api.post('/user/settings/sso/identities', {
+                email: ssoEmail,
+                employee_id: ssoEmployeeId,
+            });
+            if (!response?.success) throw new Error(response?.message || 'Could not add this employee.');
+            setSsoEmail('');
+            setSsoEmployeeId('');
+            await refreshSsoSettings();
+            toast.success('Approved employee added.');
+        } catch (error) {
+            toast.error(paymentGatewayError(error, 'Could not add this employee.'));
+        } finally {
+            setIsSavingSso(false);
+        }
+    };
+
+    const removeSsoIdentity = async (identity) => {
+        if (!window.confirm(`Remove SSO access for ${identity.email}?`)) return;
+        setIsSavingSso(true);
+        try {
+            const response = await api.delete(`/user/settings/sso/identities/${identity.id}`);
+            if (!response?.success) throw new Error(response?.message || 'Could not remove this employee.');
+            await refreshSsoSettings();
+            toast.success('Employee SSO access removed.');
+        } catch (error) {
+            toast.error(paymentGatewayError(error, 'Could not remove this employee.'));
+        } finally {
+            setIsSavingSso(false);
+        }
+    };
+
+    const copySsoValue = async (value, label) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            toast.success(`${label} copied.`);
+        } catch {
+            toast.error(`Could not copy the ${label.toLowerCase()}.`);
         }
     };
 
@@ -437,6 +568,185 @@ const Settings = () => {
                                 </Link>
                             </div>
                         </div>
+                    </Card>
+
+                    <Card
+                        icon={KeyRound}
+                        title="Single sign-on (SSO)"
+                        description="Let approved Upawa employees sign in to this account using their Upawa identity. This does not create RegX user accounts for employees."
+                    >
+                        {isLoadingSso ? (
+                            <p className="text-sm text-gray-500">Loading SSO configuration…</p>
+                        ) : ssoError ? (
+                            <div>
+                                <p role="alert" className="text-sm text-red-600">{ssoError}</p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSsoError('');
+                                        setIsLoadingSso(true);
+                                        refreshSsoSettings().catch((error) => toast.error(error.message));
+                                    }}
+                                    className="mt-3 text-sm font-medium text-regx-orange hover:underline"
+                                >
+                                    Retry
+                                </button>
+                            </div>
+                        ) : ssoSettings && (
+                            <div className="space-y-6">
+                                <div className="flex items-start justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-medium text-gray-900">Enable SSO login</p>
+                                        <p className="text-xs text-gray-500 mt-0.5">
+                                            Only employees approved here and authenticated by Upawa can enter this RegX account.
+                                        </p>
+                                    </div>
+                                    <Toggle
+                                        id="sso_enabled"
+                                        checked={Boolean(ssoSettings.enabled)}
+                                        onChange={(enabled) => setSsoSettings((current) => ({ ...current, enabled }))}
+                                    />
+                                </div>
+
+                                <div className="rounded-lg bg-gray-50 px-4 py-3">
+                                    <p className="text-xs font-medium text-gray-500">RegX callback URL for Upawa</p>
+                                    {ssoSettings.callback_url ? (
+                                        <code className="mt-1 block break-all text-sm text-gray-800">
+                                            {ssoSettings.callback_url}
+                                        </code>
+                                    ) : (
+                                        <p role="alert" className="mt-1 text-sm text-red-600">
+                                            Configure FRONTEND_URL on the RegX backend to generate the callback URL.
+                                        </p>
+                                    )}
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Generated automatically from the RegX frontend URL. Upawa must use this exact URL.
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={saveSsoSettings}
+                                        disabled={isSavingSso}
+                                        className="rounded-lg bg-regx-orange px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50"
+                                    >
+                                        {isSavingSso ? 'Saving…' : 'Save SSO settings'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={rotateSsoCredentials}
+                                        disabled={isSavingSso}
+                                        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                    >
+                                        {ssoSettings.client_id ? 'Rotate client secret' : 'Generate client credentials'}
+                                    </button>
+                                </div>
+
+                                {ssoSettings.client_id && (
+                                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-3">
+                                        <div>
+                                            <p className="text-xs font-medium text-gray-500">SSO client ID</p>
+                                            <div className="mt-1 flex items-center gap-2">
+                                                <code className="min-w-0 break-all text-sm text-gray-800">{ssoSettings.client_id}</code>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Copy SSO client ID"
+                                                    onClick={() => copySsoValue(ssoSettings.client_id, 'Client ID')}
+                                                    className="shrink-0 rounded p-1.5 text-gray-500 hover:bg-white"
+                                                >
+                                                    <Copy className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {ssoSecret && (
+                                            <div>
+                                                <p className="text-xs font-medium text-gray-500">New client secret — shown only once</p>
+                                                <div className="mt-1 flex items-center gap-2">
+                                                    <code className="min-w-0 break-all text-sm text-gray-800">{ssoSecret}</code>
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Copy new SSO client secret"
+                                                        onClick={() => copySsoValue(ssoSecret, 'Client secret')}
+                                                        className="shrink-0 rounded p-1.5 text-gray-500 hover:bg-white"
+                                                    >
+                                                        <Copy className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                                <p className="mt-1 text-xs text-amber-700">
+                                                    Save this in the Upawa backend. It is not stored in the browser or shown again.
+                                                </p>
+                                            </div>
+                                        )}
+                                        {!ssoSettings.has_client_secret && (
+                                            <p className="text-xs text-amber-700">Generate credentials before configuring the Upawa backend.</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                <div className="border-t border-gray-100 pt-5">
+                                    <h3 className="text-sm font-semibold text-gray-900">Approved Upawa employees</h3>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Email and employee ID must both match the signed Upawa identity. Each employee gets an individual session in this account.
+                                    </p>
+                                    <form onSubmit={addSsoIdentity} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                                        <input
+                                            type="email"
+                                            value={ssoEmail}
+                                            onChange={(event) => setSsoEmail(event.target.value)}
+                                            placeholder="employee@upawa.com"
+                                            aria-label="Employee email"
+                                            required
+                                            className={inputClass}
+                                        />
+                                        <input
+                                            type="text"
+                                            value={ssoEmployeeId}
+                                            onChange={(event) => setSsoEmployeeId(event.target.value)}
+                                            placeholder="EMP001"
+                                            aria-label="Employee ID"
+                                            maxLength={100}
+                                            required
+                                            className={inputClass}
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={isSavingSso || !ssoSettings.client_id}
+                                            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                            Add employee
+                                        </button>
+                                    </form>
+
+                                    {ssoSettings.identities.length === 0 ? (
+                                        <p className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                                            No employees have been approved yet.
+                                        </p>
+                                    ) : (
+                                        <ul className="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-200">
+                                            {ssoSettings.identities.map((identity) => (
+                                                <li key={identity.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-medium text-gray-900">{identity.email}</p>
+                                                        <p className="text-xs text-gray-500">Employee ID: {identity.employee_id}</p>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        aria-label={`Remove ${identity.email} from SSO`}
+                                                        onClick={() => removeSsoIdentity(identity)}
+                                                        disabled={isSavingSso}
+                                                        className="shrink-0 rounded p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </Card>
 
                     <Card

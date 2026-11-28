@@ -81,7 +81,7 @@ api.interceptors.response.use(
             localStorage.removeItem('regx_user');
             
             // Only redirect if not already on login page to avoid loops
-            if (window.location.pathname !== '/login' && window.location.pathname !== '/signup') {
+            if (!['/login', '/signup', '/sso/callback'].includes(window.location.pathname)) {
                 window.location.href = '/login';
             }
         }

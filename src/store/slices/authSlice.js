@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../services/api';
+import api, { setAccountId } from '../../services/api';
 
 const TOKEN_KEY = 'regx_token';
 
@@ -54,6 +54,17 @@ export const googleLogin = createAsyncThunk('auth/googleLogin', async ({ idToken
         return unwrapAuth(response, 'Google login failed');
     } catch (error) {
         throw error.response ? serverError(error, 'Google sign-in failed') : error;
+    }
+});
+
+export const ssoLogin = createAsyncThunk('auth/ssoLogin', async ({ code, state }) => {
+    try {
+        const response = await api.post('/auth/sso/exchange', { code, state });
+        const result = unwrapAuth(response, 'SSO login failed');
+        setAccountId(null);
+        return result;
+    } catch (error) {
+        throw error.response ? serverError(error, 'SSO login failed') : error;
     }
 });
 
@@ -142,6 +153,7 @@ const authSlice = createSlice({
             .addCase(login.fulfilled, signedIn)
             .addCase(signup.fulfilled, signedIn)
             .addCase(googleLogin.fulfilled, signedIn)
+            .addCase(ssoLogin.fulfilled, signedIn)
             .addCase(refreshUser.fulfilled, (state, action) => {
                 if (action.payload) state.user = action.payload;
             });

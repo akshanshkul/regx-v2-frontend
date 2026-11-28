@@ -11,7 +11,13 @@ const DashboardNavbar = ({ setIsOpen }) => {
     const [walletBalance, setWalletBalance] = useState(null);
 
     // Get initials
-    const initials = user?.name ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'U';
+    const ssoIdentity = user?.sso_identity;
+    const profileName = ssoIdentity?.email || user?.name;
+    const profileDetail = ssoIdentity?.employee_id
+        ? `Employee ID: ${ssoIdentity.employee_id}`
+        : user?.email;
+    const initialsSource = profileName || 'U';
+    const initials = initialsSource.split('@')[0].split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
 
     const loadWalletBalance = useCallback(async () => {
         if (!user?.id) {
@@ -90,10 +96,10 @@ const DashboardNavbar = ({ setIsOpen }) => {
                 <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                     <div className="hidden sm:block text-right min-w-0">
                         <p className="text-sm font-medium text-gray-900 truncate max-w-[150px]">
-                            {user?.name}
+                            {profileName}
                         </p>
                         <p className="text-xs text-gray-500 truncate max-w-[150px]">
-                            {user?.email}
+                            {profileDetail}
                         </p>
                     </div>
 

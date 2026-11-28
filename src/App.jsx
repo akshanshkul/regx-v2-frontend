@@ -34,6 +34,7 @@ const AuthLayout = lazy(() => import('./auth/layouts/AuthLayout'));
 const Login = lazy(() => import('./auth/pages/Login'));
 const Signup = lazy(() => import('./auth/pages/Signup'));
 const ForgotPassword = lazy(() => import('./auth/pages/ForgotPassword'));
+const SsoCallback = lazy(() => import('./auth/pages/SsoCallback'));
 const DashboardLayout = lazy(() => import('./dashboard/layouts/DashboardLayout'));
 const Dashboard = lazy(() => import('./dashboard/pages/Dashboard'));
 const MyEvents = lazy(() => import('./dashboard/pages/MyEvents'));
@@ -296,6 +297,7 @@ function AppRoutes() {
 
       {/* Public registration form — no layout, no auth */}
       <Route path="/form/:slug" element={<PublicForm />} />
+      <Route path="/sso/callback" element={<SsoCallback />} />
 
       {/* The hall screen. Public by design: it goes on a projector. */}
 
