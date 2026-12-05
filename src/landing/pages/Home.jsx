@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import Hero from '../components/Hero';
 import Features from '../components/Features';
@@ -16,17 +16,38 @@ import { FAQ_ITEMS } from '../components/faqItems';
 import { ShieldCheck, Trophy, Landmark, GraduationCap, Medal } from 'lucide-react';
 
 const siteUrl = 'https://regx.techcov.in/';
-const pageTitle = "RegX | India's First Arm Wrestling Fixture Application";
-const pageDescription = 'RegX is India’s first fixture application for arm wrestling and other sports. Manage athlete registration, competition categories, tournament draws, live results and reports in one platform.';
+const siteImage = `${siteUrl}icons/icon-512.png`;
+const pageTitle = 'Sports Event Management Software | RegX';
+const pageDescription = 'Manage sports registrations, athlete categories, payments, tournament fixtures and live results in one platform. Built for arm wrestling and sports organizers across India.';
+const organizationId = `${siteUrl}#organization`;
 const structuredData = [
     {
         '@context': 'https://schema.org',
+        '@type': 'Organization',
+        '@id': organizationId,
+        name: 'RegX',
+        url: siteUrl,
+        logo: siteImage,
+    },
+    {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        '@id': `${siteUrl}#website`,
+        name: 'RegX',
+        url: siteUrl,
+        publisher: { '@id': organizationId },
+    },
+    {
+        '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
+        '@id': `${siteUrl}#software`,
         name: 'RegX',
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         url: siteUrl,
+        image: siteImage,
         description: pageDescription,
+        provider: { '@id': organizationId },
         featureList: [
             'Online sports event registration',
             'Athlete categories and entry management',
@@ -49,21 +70,32 @@ const structuredData = [
 ];
 
 const Home = () => {
+    useLayoutEffect(() => {
+        document.head.querySelectorAll('[data-seo="server"]').forEach((node) => node.remove());
+    }, []);
+
     return (
         <div>
             <Helmet>
                 <title>{pageTitle}</title>
                 <meta name="description" content={pageDescription} />
-                <meta name="keywords" content="arm wrestling fixtures India, arm wrestling tournament software, sports event management India, tournament registration, sports fixtures, RegX" />
                 <meta name="robots" content="index, follow, max-image-preview:large" />
                 <meta property="og:type" content="website" />
                 <meta property="og:site_name" content="RegX" />
                 <meta property="og:title" content={pageTitle} />
                 <meta property="og:description" content={pageDescription} />
                 <meta property="og:url" content={siteUrl} />
-                <meta name="twitter:card" content="summary" />
+                <meta property="og:image" content={siteImage} />
+                <meta property="og:image:type" content="image/png" />
+                <meta property="og:image:width" content="512" />
+                <meta property="og:image:height" content="512" />
+                <meta property="og:image:alt" content="RegX sports event management platform" />
+                <meta property="og:locale" content="en_IN" />
+                <meta name="twitter:card" content="summary_large_image" />
                 <meta name="twitter:title" content={pageTitle} />
                 <meta name="twitter:description" content={pageDescription} />
+                <meta name="twitter:image" content={siteImage} />
+                <meta name="twitter:image:alt" content="RegX sports event management platform" />
                 <link rel="canonical" href={siteUrl} />
                 {structuredData.map((data) => (
                     <script key={data['@type']} type="application/ld+json">

@@ -20,9 +20,9 @@ const Footer = () => {
                     <div>
                         <h4 className="text-white text-[9px] font-bold tracking-[0.2em] uppercase mb-6">Platform</h4>
                         <ul className="space-y-4 text-xs font-medium text-gray-400">
-                            <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
-                            <li><a href="#workflow" className="hover:text-white transition-colors">How it works</a></li>
-                            <li><a href="#organizations" className="hover:text-white transition-colors">Organizations</a></li>
+                            <li><Link to="/#platform" className="hover:text-white transition-colors">Features</Link></li>
+                            <li><Link to="/#workflow" className="hover:text-white transition-colors">How it works</Link></li>
+                            <li><Link to="/#organizations" className="hover:text-white transition-colors">Organizations</Link></li>
                             <li><Link to="/pricing" className="hover:text-white transition-colors">Pricing</Link></li>
                             <li><Link to="/sitemap" className="hover:text-white transition-colors">Sitemap</Link></li>
                         </ul>
@@ -60,7 +60,7 @@ const Footer = () => {
                         © 2026 RegX. All rights reserved.
                     </p>
                     <p className="text-[10px] text-gray-500">
-                        Crafted by Techco V, a unit of Thread Services LLP.
+                        Crafted by Techco V, a unit of Tenext Services LLP.
                     </p>
                 </div>
             </div>

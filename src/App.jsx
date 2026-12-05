@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { initAuth } from './store/slices/authSlice';
@@ -99,6 +99,14 @@ function AppRoutes() {
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [isManagementAllowed, setIsManagementAllowed] = useState(true);
   const redirected = useRef(false);
+
+  useLayoutEffect(() => {
+    if (location.pathname === '/' || location.pathname.startsWith('/form/')) {
+      return;
+    }
+
+    document.head.querySelectorAll('[data-seo="server"]').forEach((node) => node.remove());
+  }, [location.pathname]);
 
   useEffect(() => {
     const showMaintenance = () => {

@@ -34,13 +34,29 @@ export const initAuth = createAsyncThunk('auth/init', async (_, { rejectWithValu
     }
 });
 
-export const login = createAsyncThunk('auth/login', async ({ email, password }) => {
-    const response = await api.post('/auth/login', { email, password });
+export const login = createAsyncThunk('auth/login', async ({ email, password, turnstileToken }) => {
+    const response = await api.post('/auth/login', {
+        email,
+        password,
+        'cf-turnstile-response': turnstileToken,
+    });
     return unwrapAuth(response, 'Login failed');
 });
 
-export const signup = createAsyncThunk('auth/signup', async ({ name, email, password, sports = [] }) => {
-    const response = await api.post('/auth/register', { name, email, password, sports });
+export const signup = createAsyncThunk('auth/signup', async ({
+    name,
+    email,
+    password,
+    sports = [],
+    turnstileToken,
+}) => {
+    const response = await api.post('/auth/register', {
+        name,
+        email,
+        password,
+        sports,
+        'cf-turnstile-response': turnstileToken,
+    });
     return unwrapAuth(response, 'Signup failed');
 });
 

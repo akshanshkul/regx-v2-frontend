@@ -14,9 +14,9 @@ const Navbar = () => {
                 </Link>
 
                 <div className="hidden md:flex items-center gap-8 font-medium text-[13px] text-gray-500">
-                    <a href="#platform" className="hover:text-gray-900 transition-colors">Platform</a>
-                    <a href="#workflow" className="hover:text-gray-900 transition-colors">How it works</a>
-                    <a href="#organizations" className="hover:text-gray-900 transition-colors">Organizations</a>
+                    <Link to="/#platform" className="hover:text-gray-900 transition-colors">Platform</Link>
+                    <Link to="/#workflow" className="hover:text-gray-900 transition-colors">How it works</Link>
+                    <Link to="/#organizations" className="hover:text-gray-900 transition-colors">Organizations</Link>
                     <Link to="/pricing" className="hover:text-gray-900 transition-colors">Pricing</Link>
                     <Link to="/contact" className="hover:text-gray-900 transition-colors">Contact</Link>
                 </div>
@@ -37,9 +37,9 @@ const Navbar = () => {
                 {isMenuOpen && (
                     <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 flex flex-col gap-4 md:hidden">
                         <div className="flex flex-col gap-3 font-medium text-sm text-gray-600">
-                            <a href="#platform" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Platform</a>
-                            <a href="#workflow" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">How it works</a>
-                            <a href="#organizations" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Organizations</a>
+                            <Link to="/#platform" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Platform</Link>
+                            <Link to="/#workflow" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">How it works</Link>
+                            <Link to="/#organizations" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Organizations</Link>
                             <Link to="/pricing" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Pricing</Link>
                             <Link to="/contact" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50">Contact</Link>
                             <Link to="/login" onClick={() => setIsMenuOpen(false)} className="hover:text-regx-orange p-2 rounded-lg hover:bg-gray-50 border-t border-gray-100 mt-2 pt-4">Log in</Link>

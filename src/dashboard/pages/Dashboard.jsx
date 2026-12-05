@@ -389,7 +389,7 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
+                {/* <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
                     <div className="flex justify-between items-center mb-4">
                         <h3 className="font-semibold text-gray-900">Top Teams</h3>
                         <a href="#" className="text-xs font-medium text-regx-orange hover:underline">View All &rarr;</a>
@@ -411,7 +411,7 @@ const Dashboard = () => {
                             </div>
                         ))}
                     </div>
-                </div>
+                </div> */}
 
                 <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-center">
                     <div className="flex justify-between items-start mb-5">

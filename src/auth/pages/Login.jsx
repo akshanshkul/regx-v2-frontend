@@ -1,22 +1,30 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Input from '../../shared/components/Input';
 import Button from '../../shared/components/Button';
 import GoogleAuthButton from '../components/GoogleAuthButton';
+import TurnstileWidget from '../components/TurnstileWidget';
 import toast from 'react-hot-toast';
 
 const Login = () => {
     const { login } = useAuth();
+    const turnstileRef = useRef(null);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (!turnstileToken) {
+            toast.error('Please complete the security check');
+            return;
+        }
+
         setLoading(true);
         try {
-            await login(email, password);
+            await login(email, password, turnstileToken);
             toast.success('Logged in successfully');
             // Navigate will be handled by AuthContext or use navigate
             window.location.href = '/dashboard';
@@ -24,6 +32,7 @@ const Login = () => {
             toast.error(error.message || 'Login failed');
         } finally {
             setLoading(false);
+            turnstileRef.current?.reset();
         }
     };
 
@@ -59,6 +68,12 @@ const Login = () => {
                         required
                     />
                 </div>
+
+                <TurnstileWidget
+                    ref={turnstileRef}
+                    action="login"
+                    onToken={setTurnstileToken}
+                />
 
                 <Button type="submit" className="w-full mt-2" isLoading={loading}>
                     Sign In

@@ -164,15 +164,15 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
     const busy = live.filter((t) => t.match).length;
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center overflow-y-auto p-4" onClick={onClose}>
             <div
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl my-8"
+                className="flex max-h-[calc(100dvh-2rem)] min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Table settings"
                 onClick={(e) => e.stopPropagation()}
             >
-                <header className="flex items-start justify-between gap-3 p-5 border-b border-gray-100">
+                <header className="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 p-5">
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-lg bg-orange-50 text-regx-orange flex items-center justify-center shrink-0">
                             <LayoutGrid className="w-5 h-5" />
@@ -190,13 +190,13 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                 </header>
 
                 {state.loading || !draft ? (
-                    <div className="py-16 flex justify-center text-gray-400">
+                    <div className="min-h-0 flex-1 overflow-y-auto py-16 flex justify-center text-gray-400">
                         <Loader2 className="w-6 h-6 animate-spin" />
                     </div>
                 ) : state.error && !saved ? (
-                    <p className="m-5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm p-4">{state.error}</p>
+                    <p className="m-5 min-h-0 flex-1 overflow-y-auto rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{state.error}</p>
                 ) : (
-                    <div className="p-5 space-y-6">
+                    <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-6">
                         {/* How many */}
                         <section>
                             <p className="text-sm font-semibold text-gray-800 mb-2">Number of tables</p>
@@ -351,7 +351,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                     </div>
                 )}
 
-                <footer className="flex items-center justify-between gap-3 p-4 border-t border-gray-100 bg-gray-50/60 rounded-b-2xl">
+                <footer className="flex shrink-0 items-center justify-between gap-3 rounded-b-2xl border-t border-gray-100 bg-gray-50/60 p-4">
                     {saved?.count > 0 ? (
                         <button
                             type="button"

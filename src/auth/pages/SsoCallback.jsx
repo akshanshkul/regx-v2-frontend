@@ -44,7 +44,7 @@ const SsoCallback = () => {
                 ) : (
                     <>
                         <div className="mt-6 flex justify-center"><Spinner size="lg" /></div>
-                        <p className="mt-3 text-sm text-gray-500">Verifying your Upawa identity…</p>
+                        <p className="mt-3 text-sm text-gray-500">Verifying your External identity…</p>
                     </>
                 )}
             </section>

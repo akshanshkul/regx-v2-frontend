@@ -30,7 +30,7 @@ const Workflow = () => {
     ];
 
     return (
-        <section className="py-24 md:py-32 bg-white">
+        <section id="workflow" className="py-24 md:py-32 bg-white">
             <div className="max-w-6xl mx-auto px-4">
                 <div className="text-center max-w-2xl mx-auto mb-20">
                     <div className="text-regx-orange text-[10px] font-bold tracking-widest uppercase mb-3">The RegX Workflow</div>
@@ -55,7 +55,7 @@ const Workflow = () => {
                                     {step.icon}
                                 </div>
                                 {/* Text */}
-                                <h4 className="font-bold text-gray-900 text-[15px] mb-2">{step.title}</h4>
+                                <h3 className="font-bold text-gray-900 text-[15px] mb-2">{step.title}</h3>
                                 <p className="text-gray-500 text-[11px] leading-relaxed max-w-[200px]">
                                     {step.desc}
                                 </p>

@@ -14,19 +14,27 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="RegX" />
 
-  <!--
-      Deliberately only a title.
-
-      React hoists the tags a page renders into this head rather than merging
-      them with what is already here, so anything put here that a page also
-      sets ends up in the document twice — and a crawler reading the first copy
-      would get this generic text instead of the event. Descriptions, og: and
-      twitter: tags therefore belong to the page that knows what to say: the
-      public form sets them through Helmet, and the server writes them into
-      this file's head for /form/{slug} so the scrapers that never run
-      JavaScript still see them.
-    -->
-  <title>RegX — Event registration, entries and fixtures</title>
+  <!-- Static homepage tags are removed after the SPA loads; public forms replace them with server-rendered metadata. -->
+  <title>Sports Event Management Software | RegX</title>
+  <meta data-seo="server" name="description" content="Manage sports registrations, athlete categories, payments, tournament fixtures and live results in one platform. Built for arm wrestling and sports organizers across India." />
+  <meta data-seo="server" name="robots" content="index, follow, max-image-preview:large" />
+  <link data-seo="server" rel="canonical" href="https://regx.techcov.in/" />
+  <meta data-seo="server" property="og:type" content="website" />
+  <meta data-seo="server" property="og:site_name" content="RegX" />
+  <meta data-seo="server" property="og:title" content="Sports Event Management Software | RegX" />
+  <meta data-seo="server" property="og:description" content="Manage sports registrations, athlete categories, payments, tournament fixtures and live results in one platform. Built for arm wrestling and sports organizers across India." />
+  <meta data-seo="server" property="og:url" content="https://regx.techcov.in/" />
+  <meta data-seo="server" property="og:image" content="https://regx.techcov.in/icons/icon-512.png" />
+  <meta data-seo="server" property="og:image:type" content="image/png" />
+  <meta data-seo="server" property="og:image:width" content="512" />
+  <meta data-seo="server" property="og:image:height" content="512" />
+  <meta data-seo="server" property="og:image:alt" content="RegX sports event management platform" />
+  <meta data-seo="server" property="og:locale" content="en_IN" />
+  <meta data-seo="server" name="twitter:card" content="summary_large_image" />
+  <meta data-seo="server" name="twitter:title" content="Sports Event Management Software | RegX" />
+  <meta data-seo="server" name="twitter:description" content="Manage sports registrations, athlete categories, payments, tournament fixtures and live results in one platform. Built for arm wrestling and sports organizers across India." />
+  <meta data-seo="server" name="twitter:image" content="https://regx.techcov.in/icons/icon-512.png" />
+  <meta data-seo="server" name="twitter:image:alt" content="RegX sports event management platform" />
   <script async src="https://www.googletagmanager.com/gtm.js?id=G-JV2FJP87LK"></script>
   <script>
     window.dataLayer = window.dataLayer || [];

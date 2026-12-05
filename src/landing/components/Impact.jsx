@@ -3,7 +3,7 @@ import { Target, Trophy } from 'lucide-react';
 
 const Impact = () => {
     return (
-        <section className="py-24 md:py-32 bg-[#Fbfaf8]">
+        <section id="organizations" className="py-24 md:py-32 bg-[#Fbfaf8]">
             <div className="max-w-6xl mx-auto px-4">
                 <div className="text-center max-w-2xl mx-auto mb-16">
                     <div className="text-regx-orange text-[10px] font-bold tracking-widest uppercase mb-3">Loved by organizers</div>

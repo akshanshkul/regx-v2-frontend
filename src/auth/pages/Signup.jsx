@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Input from '../../shared/components/Input';
 import Button from '../../shared/components/Button';
 import GoogleAuthButton from '../components/GoogleAuthButton';
+import TurnstileWidget from '../components/TurnstileWidget';
 import toast from 'react-hot-toast';
 
 const SPORTS_LIST = ['Cricket', 'Football', 'Tennis', 'Badminton', 'Basketball', 'Table Tennis', 'Volleyball', 'Athletics', 'Other'];
@@ -17,8 +18,10 @@ const Signup = () => {
     const [selectedSports, setSelectedSports] = useState([]);
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [loading, setLoading] = useState(false);
     const [agreeTerms, setAgreeTerms] = useState(false);
+    const turnstileRef = useRef(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -33,15 +36,21 @@ const Signup = () => {
             return;
         }
 
+        if (!turnstileToken) {
+            toast.error('Please complete the security check');
+            return;
+        }
+
         setLoading(true);
         try {
-            await signup(name, email, password, selectedSports);
+            await signup(name, email, password, selectedSports, turnstileToken);
             toast.success('Account created successfully. 2,000 RP welcome credit added.');
             window.location.href = '/dashboard';
         } catch (error) {
             toast.error(error.message || 'Signup failed');
         } finally {
             setLoading(false);
+            turnstileRef.current?.reset();
         }
     };
 
@@ -137,6 +146,12 @@ const Signup = () => {
                         I agree to the <Link to="/terms" className="text-regx-orange hover:underline">Terms & Conditions</Link> and <Link to="/privacy" className="text-regx-orange hover:underline">Privacy Policy</Link>.
                     </label>
                 </div>
+
+                <TurnstileWidget
+                    ref={turnstileRef}
+                    action="signup"
+                    onToken={setTurnstileToken}
+                />
 
                 <Button type="submit" className="w-full mt-4" isLoading={loading}>
                     Create Account

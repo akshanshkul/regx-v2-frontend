@@ -41,7 +41,7 @@ const PrivacyPolicy = () => {
 
             <h2 className="text-2xl font-bold text-gray-900 mt-8 mb-4">5. Contact Us</h2>
             <p>
-                For any privacy-related queries, please review our separate Data Protection Policy or email us at privacy@regx.in.
+                For any privacy-related queries, please review our separate Data Protection Policy or email us at privacy@regx.techcov.in.
             </p>
         </LegalPageLayout>
     );

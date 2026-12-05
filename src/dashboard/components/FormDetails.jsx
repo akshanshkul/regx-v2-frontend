@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
     FileText, CalendarDays, MapPin, Loader2, Info, Image as ImageIcon, Upload, X, Gavel,
 } from 'lucide-react';
+import RegistrationWindow from './RegistrationWindow';
 
 const control =
     'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -20,7 +21,7 @@ const control =
  * the event's own value shows through, exactly as it always has. The event's
  * value is the placeholder, so it is clear what blank means.
  */
-const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) => {
+const FormDetails = ({ form, event, onChange, onRegistrationChange, onUploadImage, onRemoveImage }) => {
     const display = form?.settings?.display ?? {};
     const review = form?.settings?.review ?? {};
 
@@ -124,8 +125,11 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
     const overridden = ['eventName', 'date', 'venue', 'state'].filter((key) => draft[key].trim() !== '');
 
     return (
-        <div className="space-y-4">
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+        <div className="space-y-3">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 space-y-4">
+                <RegistrationWindow form={form} onChange={onRegistrationChange} embedded />
+
+                <div className="border-t border-gray-100 pt-4 space-y-4">
                 <div className="flex items-start gap-3 mb-4">
                     <div className="w-9 h-9 rounded-lg bg-orange-50 flex items-center justify-center shrink-0">
                         <FileText className="w-4 h-4 text-regx-orange" />
@@ -149,7 +153,7 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                     </button>
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
                             Form name <span className="text-red-500">*</span>
@@ -167,7 +171,7 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
                         <textarea
-                            rows={8}
+                            rows={4}
                             className={`${control} leading-relaxed`}
                             placeholder={'Register for …\n\nImportant\n• …'}
                             value={draft.description}
@@ -192,26 +196,20 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                             />
                             <Fallback value={event?.name} />
                         </Field>
-                        <label className="flex items-start gap-2 mt-3 text-sm text-gray-700 cursor-pointer">
+                        <label className="flex items-center gap-2 mt-2 text-xs text-gray-700 cursor-pointer">
                             <input
                                 type="checkbox"
                                 checked={draft.hideEventName}
                                 onChange={(e) => set({ hideEventName: e.target.checked })}
-                                className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
+                                className="w-4 h-4 rounded accent-regx-orange"
                             />
-                            <span>
-                                Hide the event heading on this form
-                                <span className="block text-[11px] text-gray-500">
-                                    This affects only the heading above this form; the event and its other forms are unchanged.
-                                </span>
-                            </span>
+                            Hide the event heading on this form
                         </label>
                     </div>
                 </div>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-                <div className="flex items-start gap-3 mb-4">
+                <section className="border-t border-gray-100 pt-4">
+                <div className="flex items-start gap-3 mb-3">
                     <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
                         <CalendarDays className="w-4 h-4 text-gray-400" />
                     </div>
@@ -224,7 +222,7 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                     </div>
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-4">
+                <div className="grid sm:grid-cols-3 gap-3">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
                         <input
@@ -235,19 +233,14 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                             onChange={(e) => set({ date: e.target.value })}
                         />
                         {!draft.hideDate && <Fallback value={event?.date} format={formatDate} />}
-                        <label className="flex items-start gap-2 mt-3 text-sm text-gray-700 cursor-pointer">
+                        <label className="flex items-center gap-2 mt-2 text-xs text-gray-700 cursor-pointer">
                             <input
                                 type="checkbox"
                                 checked={draft.hideDate}
                                 onChange={(e) => set({ hideDate: e.target.checked })}
-                                className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
+                                className="w-4 h-4 rounded accent-regx-orange"
                             />
-                            <span>
-                                Hide the event date on this form
-                                <span className="block text-[11px] text-gray-500">
-                                    The date is also removed from this form’s search structured data.
-                                </span>
-                            </span>
+                            Hide date on this form
                         </label>
                     </div>
 
@@ -274,7 +267,7 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                     </div>
                 </div>
 
-                <p className="text-[11px] text-gray-500 flex items-start gap-1.5 mt-4">
+                <p className="text-[11px] text-gray-500 flex items-start gap-1.5 mt-3">
                     <Info className="w-3.5 h-3.5 shrink-0 mt-px text-gray-400" />
                     <span>
                         {overridden.length === 0 ? (
@@ -291,10 +284,136 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                         )}
                     </span>
                 </p>
+                </section>
+
+                <section className="border-t border-gray-100 pt-4">
+                    <div className="mb-2">
+                        <h3 className="font-semibold text-gray-900">Registration number</h3>
+                        <p className="text-xs text-gray-500">
+                            How each registration is numbered. Leave blank for the default, REG-XXXXXXXX.
+                        </p>
+                    </div>
+
+                    <input
+                        value={draft.referencePattern}
+                        onChange={(e) => set({ referencePattern: e.target.value })}
+                        placeholder="REG-{RAND:8}"
+                        maxLength={40}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
+                    />
+
+                    <p className="mt-2 text-xs text-gray-500">
+                        Looks like: <span className="font-mono font-semibold text-gray-900">{examplePattern(draft.referencePattern)}</span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-gray-400">
+                        <code>{'{SEQ:4}'}</code> running number, <code>{'{RAND:6}'}</code> random letters and numbers,{' '}
+                        <code>{'{YYYY}'}</code> <code>{'{YY}'}</code> <code>{'{MM}'}</code> <code>{'{DD}'}</code> the date. Needs{' '}
+                        <code>{'{SEQ}'}</code> or <code>{'{RAND}'}</code>, at most 24 characters, letters, numbers, - and _ only.
+                        Example: <code>{'KAS-{YY}-{SEQ:4}'}</code>. Save with the button at the top.
+                    </p>
+                </section>
+
+                    <section className="border-t border-gray-100 pt-4">
+                        <div className="flex items-start gap-3 mb-3">
+                            <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
+                                <Gavel className="w-4 h-4 text-gray-400" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <h3 className="font-semibold text-gray-900">Approving what comes in</h3>
+                                <p className="text-xs text-gray-500">
+                                    For a form whose submissions need a decision rather than just collecting.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="rounded-lg border border-gray-200 divide-y divide-gray-200">
+                            <label className="flex items-start gap-2.5 px-3 py-2.5 cursor-pointer hover:bg-gray-50">
+                                <input
+                                    type="checkbox"
+                                    checked={draft.reviewEnabled}
+                                    onChange={(e) => set({ reviewEnabled: e.target.checked })}
+                                    className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
+                                />
+                                <span className="min-w-0">
+                                    <span className="block text-sm font-medium text-gray-900">Each submission needs approving</span>
+                                    <span className="block text-[11px] text-gray-500">
+                                        Adds a queue to Submissions; existing entries are included.
+                                    </span>
+                                </span>
+                            </label>
+
+                            {draft.reviewEnabled && (
+                                <div>
+                                    <label className="flex items-start gap-2.5 px-3 py-2.5 cursor-pointer hover:bg-gray-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={draft.reviewNotify}
+                                            onChange={(e) => set({ reviewNotify: e.target.checked })}
+                                            className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="block text-sm font-medium text-gray-900">Email them the decision</span>
+                                            <span className="block text-[11px] text-gray-500">
+                                                Sent when you approve or reject, with your note if you leave one.
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <div className="grid sm:grid-cols-3 gap-3 p-3 border-t border-gray-100">
+                                        <Field label="Waiting is called">
+                                            <input
+                                                className={control}
+                                                placeholder="Under review"
+                                                value={draft.pendingLabel}
+                                                onChange={(e) => set({ pendingLabel: e.target.value })}
+                                            />
+                                        </Field>
+                                        <Field label="Yes is called">
+                                            <input
+                                                className={control}
+                                                placeholder="Approved"
+                                                value={draft.approvedLabel}
+                                                onChange={(e) => set({ approvedLabel: e.target.value })}
+                                            />
+                                        </Field>
+                                        <Field label="No is called">
+                                            <input
+                                                className={control}
+                                                placeholder="Not accepted"
+                                                value={draft.rejectedLabel}
+                                                onChange={(e) => set({ rejectedLabel: e.target.value })}
+                                            />
+                                        </Field>
+                                    </div>
+
+                                    <p className="text-[11px] text-gray-500 flex items-start gap-1.5 px-3 pb-3">
+                                        <Info className="w-3.5 h-3.5 shrink-0 mt-px text-gray-400" />
+                                        <span>
+                                            Your wording is what the applicant sees — on the page where they check
+                                            their reference, and in the email. “Shortlisted” reads better than
+                                            “Approved” on a job application.
+                                        </span>
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+
+                        {!draft.reviewEnabled && review.enabled === true && (
+                            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-3 inline-flex items-start gap-1.5">
+                                <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
+                                <span>
+                                    Saving this clears every decision already made on this form. The
+                                    submissions themselves are untouched.
+                                </span>
+                            </p>
+                        )}
+                    </section>
+                </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-                <div className="flex items-start gap-3 mb-4">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
+                <div className="flex items-start gap-3 mb-3">
                     <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
                         <ImageIcon className="w-4 h-4 text-gray-400" />
                     </div>
@@ -309,33 +428,30 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                     </div>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-2 mb-5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4 rounded-lg border border-gray-200 p-2">
                     {[
-                        ['hideBanner', 'Hide the banner', 'No banner on this form — not its own, not the event’s.'],
-                        ['hideLogos', 'Hide the logos', 'No logos on this form — not its own, not the event’s.'],
-                    ].map(([key, title, hint]) => (
+                        ['hideBanner', 'Hide banner'],
+                        ['hideLogos', 'Hide logos'],
+                    ].map(([key, title]) => (
                         <label
                             key={key}
-                            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                                draft[key] ? 'border-regx-orange bg-orange-50/40' : 'border-gray-200 hover:border-gray-300'
+                            className={`flex flex-1 items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors ${
+                                draft[key] ? 'bg-orange-50 text-orange-800' : 'text-gray-700 hover:bg-gray-50'
                             }`}
                         >
                             <input
                                 type="checkbox"
                                 checked={draft[key]}
                                 onChange={(e) => set({ [key]: e.target.checked })}
-                                className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
+                                className="w-4 h-4 rounded accent-regx-orange shrink-0"
                             />
-                            <span className="min-w-0">
-                                <span className="block text-sm font-medium text-gray-900">{title}</span>
-                                <span className="block text-[11px] text-gray-500 mt-0.5">{hint}</span>
-                            </span>
+                            <span className="text-sm font-medium">{title}</span>
                         </label>
                     ))}
                 </div>
 
                 {(draft.hideBanner || draft.hideLogos) && (
-                    <p className="text-[11px] text-gray-500 -mt-2 mb-4">
+                    <p className="text-[11px] text-gray-500 -mt-2 mb-3">
                         Press Save above to apply. Your uploaded pictures are kept, so you can show them again
                         any time.
                     </p>
@@ -354,14 +470,14 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                 />
                 </div>
 
-                <div className={`mt-5 ${draft.hideLogos ? 'opacity-40' : ''}`}>
+                <div className={`mt-4 ${draft.hideLogos ? 'opacity-40' : ''}`}>
                     <p className="text-sm font-medium text-gray-700">Logos</p>
                     <p className="text-[11px] text-gray-500 mb-3">
                         Up to three, shown in a row at the top of the form: yours, a co-organiser, a sponsor.
                         PNGs with a transparent background look best.
                     </p>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {[
                             ['logo', 'Logo 1'],
                             ['logo2', 'Logo 2'],
@@ -382,138 +498,6 @@ const FormDetails = ({ form, event, onChange, onUploadImage, onRemoveImage }) =>
                         ))}
                     </div>
                 </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-                <div className="mb-3">
-                    <h3 className="font-semibold text-gray-900">Registration number</h3>
-                    <p className="text-xs text-gray-500">
-                        How each registration is numbered. Leave blank for the default, REG-XXXXXXXX.
-                    </p>
-                </div>
-
-                <input
-                    value={draft.referencePattern}
-                    onChange={(e) => set({ referencePattern: e.target.value })}
-                    placeholder="REG-{RAND:8}"
-                    maxLength={40}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
-                />
-
-                <p className="mt-2 text-xs text-gray-500">
-                    Looks like: <span className="font-mono font-semibold text-gray-900">{examplePattern(draft.referencePattern)}</span>
-                </p>
-                <p className="mt-1 text-[11px] text-gray-400">
-                    <code>{'{SEQ:4}'}</code> running number, <code>{'{RAND:6}'}</code> random letters and numbers,{' '}
-                    <code>{'{YYYY}'}</code> <code>{'{YY}'}</code> <code>{'{MM}'}</code> <code>{'{DD}'}</code> the date. Needs{' '}
-                    <code>{'{SEQ}'}</code> or <code>{'{RAND}'}</code>, at most 24 characters, letters, numbers, - and _ only.
-                    Example: <code>{'KAS-{YY}-{SEQ:4}'}</code>. Save with the button at the top.
-                </p>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-                <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
-                        <Gavel className="w-4 h-4 text-gray-400" />
-                    </div>
-
-                    <div className="min-w-0">
-                        <h3 className="font-semibold text-gray-900">Approving what comes in</h3>
-                        <p className="text-xs text-gray-500">
-                            For a form whose submissions need a decision rather than just collecting.
-                        </p>
-                    </div>
-                </div>
-
-                <label
-                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                        draft.reviewEnabled ? 'border-regx-orange bg-orange-50/40' : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                >
-                    <input
-                        type="checkbox"
-                        checked={draft.reviewEnabled}
-                        onChange={(e) => set({ reviewEnabled: e.target.checked })}
-                        className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
-                    />
-                    <span className="min-w-0">
-                        <span className="block text-sm font-medium text-gray-900">
-                            Each submission needs approving
-                        </span>
-                        <span className="block text-xs text-gray-500 mt-0.5">
-                            Adds a queue to the Submissions tab. Everything already submitted joins it,
-                            so nothing that arrived before today is missed.
-                        </span>
-                    </span>
-                </label>
-
-                {draft.reviewEnabled && (
-                    <div className="mt-4 space-y-4">
-                        <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:border-gray-300 transition-colors">
-                            <input
-                                type="checkbox"
-                                checked={draft.reviewNotify}
-                                onChange={(e) => set({ reviewNotify: e.target.checked })}
-                                className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
-                            />
-                            <span className="min-w-0">
-                                <span className="block text-sm font-medium text-gray-900">
-                                    Email them the decision
-                                </span>
-                                <span className="block text-xs text-gray-500 mt-0.5">
-                                    Sent when you approve or reject, with your note if you leave one.
-                                    Nothing is sent while a submission is still waiting.
-                                </span>
-                            </span>
-                        </label>
-
-                        <div className="grid sm:grid-cols-3 gap-4">
-                            <Field label="Waiting is called">
-                                <input
-                                    className={control}
-                                    placeholder="Under review"
-                                    value={draft.pendingLabel}
-                                    onChange={(e) => set({ pendingLabel: e.target.value })}
-                                />
-                            </Field>
-                            <Field label="Yes is called">
-                                <input
-                                    className={control}
-                                    placeholder="Approved"
-                                    value={draft.approvedLabel}
-                                    onChange={(e) => set({ approvedLabel: e.target.value })}
-                                />
-                            </Field>
-                            <Field label="No is called">
-                                <input
-                                    className={control}
-                                    placeholder="Not accepted"
-                                    value={draft.rejectedLabel}
-                                    onChange={(e) => set({ rejectedLabel: e.target.value })}
-                                />
-                            </Field>
-                        </div>
-
-                        <p className="text-[11px] text-gray-500 flex items-start gap-1.5">
-                            <Info className="w-3.5 h-3.5 shrink-0 mt-px text-gray-400" />
-                            <span>
-                                Your wording is what the applicant sees — on the page where they check
-                                their reference, and in the email. “Shortlisted” reads better than
-                                “Approved” on a job application.
-                            </span>
-                        </p>
-                    </div>
-                )}
-
-                {!draft.reviewEnabled && review.enabled === true && (
-                    <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-3 inline-flex items-start gap-1.5">
-                        <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
-                        <span>
-                            Saving this clears every decision already made on this form. The
-                            submissions themselves are untouched.
-                        </span>
-                    </p>
-                )}
             </div>
 
             <Preview
@@ -546,6 +530,7 @@ const ImageSlot = ({ label, hint, aspect, fit = 'cover', own, inherited, standal
     const [busy, setBusy] = useState(false);
 
     const shown = own || inherited;
+    const previewSize = aspect === 'aspect-square' ? 'w-20 h-20' : 'w-full max-w-sm h-28';
 
     const choose = async (file) => {
         if (!file) return;
@@ -581,7 +566,7 @@ const ImageSlot = ({ label, hint, aspect, fit = 'cover', own, inherited, standal
             </div>
 
             <div
-                className={`${aspect} w-full rounded-xl border overflow-hidden flex items-center justify-center relative ${
+                className={`${previewSize} rounded-lg border overflow-hidden flex items-center justify-center relative ${
                     own ? 'border-regx-orange/40 bg-orange-50/30' : 'border-dashed border-gray-300 bg-gray-50'
                 }`}
             >

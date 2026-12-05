@@ -1,10 +1,12 @@
 import React from 'react';
 import { Plus, Trash2, Eye, EyeOff, IndianRupee, ImagePlus, Loader2 } from 'lucide-react';
+import LocationOptionsSettings from './LocationOptionsSettings';
 
 const input =
     'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
 
 const CHOICE_TYPES = ['select', 'multiselect', 'radio', 'checkbox', 'gender', 'category', 'country', 'state', 'city'];
+const LOCATION_TYPES = ['country', 'state', 'district'];
 const TEXTY_TYPES = ['text', 'textarea', 'email', 'phone', 'address', 'signature', 'medical'];
 const CODE_BLOCK_LIMIT = 12000;
 
@@ -127,7 +129,8 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
     const set = (patch) => onChange({ ...field, ...patch });
     const setConfig = (patch) => set({ config: { ...(field.config || {}), ...patch } });
 
-    const isChoice = CHOICE_TYPES.includes(field.type);
+    const isLocation = LOCATION_TYPES.includes(field.type);
+    const isChoice = CHOICE_TYPES.includes(field.type) && !isLocation;
     const isDependent = field.optionsSource === 'dependent';
 
     // Absent means on the form: a schema saved before disabling existed must
@@ -231,7 +234,7 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
     const parentOptionName = (po) => `${po.label} (${po.value})`;
 
     return (
-        <div className="p-4 space-y-4">
+        <div className="p-3 space-y-3">
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                     <p className="text-sm font-bold text-gray-900 truncate">{field.label || field.key}</p>
@@ -386,6 +389,14 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
                 />
             </Row>
 
+            {isLocation && (
+                <LocationOptionsSettings
+                    field={field}
+                    schema={schema}
+                    onChange={onChange}
+                />
+            )}
+
             <div className="flex items-center gap-5 pt-1">
                 {/* A picture asks nothing, so it cannot be required. */}
                 {!['display_image', 'code_block'].includes(field.type) && (
@@ -412,7 +423,7 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
 
             {/* ---------------------------------------------------- validation */}
             {(TEXTY_TYPES.includes(field.type) || field.type === 'number') && (
-                <div className="pt-3 border-t border-gray-100 space-y-3">
+                <div className="pt-3 border-t border-gray-100 space-y-2.5">
                     <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Validation</p>
 
                     {field.type === 'number' ? (
@@ -470,7 +481,7 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
 
             {/* ------------------------------------------------------- options */}
             {isChoice && (
-                <div className="pt-3 border-t border-gray-100 space-y-3">
+                <div className="pt-3 border-t border-gray-100 space-y-2.5">
                     <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Options</p>
 
                     <Row label="Where options come from">
@@ -534,63 +545,67 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
 
                     {field.optionsSource !== 'dataset' && (
                         <div className="space-y-2">
-                            {options.map((option, index) => (
-                                <div key={index} className="flex items-start gap-1.5">
-                                    <div className="flex-1 grid grid-cols-2 gap-1.5 p-1">
-                                        <input
-                                            className={`${input} py-1.5`}
-                                            placeholder="Label"
-                                            value={option.label || ''}
-                                            onChange={(e) => setOption(index, { label: e.target.value })}
-                                        />
-                                        <input
-                                            className={`${input} py-1.5 font-mono text-xs`}
-                                            placeholder="value"
-                                            value={option.value || ''}
-                                            onChange={(e) => setOption(index, { value: e.target.value })}
-                                        />
-
-                                        {isDependent && (
-                                            <select
-                                                className={`${input} py-1.5 col-span-2`}
-                                                value={option.parentValue || ''}
-                                                onChange={(e) => setOption(index, { parentValue: e.target.value || null })}
-                                            >
-                                                <option value="">Show for every value</option>
-                                                {(parentField?.options || []).map((po) => (
-                                                    <option key={po.value} value={po.value}>
-                                                        {parentField.label} = {parentOptionName(po)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        )}
-
-                                        {pricedByGrid && (
-                                            <div className="col-span-2 relative">
-                                                <IndianRupee className="w-3 h-3 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                            {options.length > 0 && (
+                                <div className="rounded-lg border border-gray-200 divide-y divide-gray-200 overflow-hidden bg-white">
+                                    {options.map((option, index) => (
+                                        <div key={index} className="flex items-start gap-1.5 p-1.5">
+                                            <div className="flex-1 grid grid-cols-2 gap-1.5">
                                                 <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={`${input} py-1.5 pl-7`}
-                                                    placeholder={`Price — ${
-                                                        pricedByGrid.config?.basePrice ?? 0
-                                                    } by default`}
-                                                    value={option.meta?.price ?? ''}
-                                                    onChange={(e) => setPrice(index, e.target.value)}
+                                                    className={`${input} py-1.5`}
+                                                    placeholder="Label"
+                                                    value={option.label || ''}
+                                                    onChange={(e) => setOption(index, { label: e.target.value })}
                                                 />
-                                            </div>
-                                        )}
-                                    </div>
+                                                <input
+                                                    className={`${input} py-1.5 font-mono text-xs`}
+                                                    placeholder="value"
+                                                    value={option.value || ''}
+                                                    onChange={(e) => setOption(index, { value: e.target.value })}
+                                                />
 
-                                    <button
-                                        type="button"
-                                        onClick={() => removeOption(index)}
-                                        className="p-1.5 mt-0.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
+                                                {isDependent && (
+                                                    <select
+                                                        className={`${input} py-1.5 col-span-2`}
+                                                        value={option.parentValue || ''}
+                                                        onChange={(e) => setOption(index, { parentValue: e.target.value || null })}
+                                                    >
+                                                        <option value="">Show for every value</option>
+                                                        {(parentField?.options || []).map((po) => (
+                                                            <option key={po.value} value={po.value}>
+                                                                {parentField.label} = {parentOptionName(po)}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                )}
+
+                                                {pricedByGrid && (
+                                                    <div className="col-span-2 relative">
+                                                        <IndianRupee className="w-3 h-3 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            className={`${input} py-1.5 pl-7`}
+                                                            placeholder={`Price — ${
+                                                                pricedByGrid.config?.basePrice ?? 0
+                                                            } by default`}
+                                                            value={option.meta?.price ?? ''}
+                                                            onChange={(e) => setPrice(index, e.target.value)}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => removeOption(index)}
+                                                className="p-1.5 mt-0.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    ))}
                                 </div>
-                            ))}
+                            )}
 
                             <button
                                 type="button"
@@ -647,63 +662,64 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
                             </p>
                         )}
 
-                        {columns.map((column, index) => (
-                            <div key={index} className="rounded-lg border border-gray-200 p-2 space-y-1.5">
-                                <div className="flex items-start gap-1.5">
-                                    <input
-                                        className={`${input} py-1.5`}
-                                        placeholder="Column heading"
-                                        value={column.label || ''}
-                                        onChange={(e) => setColumn(index, { label: e.target.value })}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => removeColumn(index)}
-                                        title="Remove this column"
-                                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
+                        {columns.length > 0 && (
+                            <div className="rounded-lg border border-gray-200 divide-y divide-gray-200 overflow-hidden bg-white">
+                                {columns.map((column, index) => (
+                                    <div key={index} className="p-2 space-y-1.5">
+                                        <div className="flex items-center gap-1.5">
+                                            <input
+                                                className={`${input} py-1.5`}
+                                                placeholder="Column heading"
+                                                value={column.label || ''}
+                                                onChange={(e) => setColumn(index, { label: e.target.value })}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => removeColumn(index)}
+                                                title="Remove this column"
+                                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
 
-                                <select
-                                    className={`${input} py-1.5`}
-                                    value={column.optionsFrom || ''}
-                                    onChange={(e) => setColumn(index, { optionsFrom: e.target.value || null })}
-                                >
-                                    <option value="">Choices come from…</option>
-                                    {choiceFields.map((f) => (
-                                        <option key={f.key} value={f.key}>
-                                            {f.label || f.key}
-                                        </option>
-                                    ))}
-                                </select>
+                                        <div className="grid grid-cols-2 gap-1.5">
+                                            <select
+                                                className={`${input} py-1.5 min-w-0`}
+                                                value={column.optionsFrom || ''}
+                                                onChange={(e) => setColumn(index, { optionsFrom: e.target.value || null })}
+                                            >
+                                                <option value="">Choices from…</option>
+                                                {choiceFields.map((f) => (
+                                                    <option key={f.key} value={f.key}>{f.label || f.key}</option>
+                                                ))}
+                                            </select>
 
-                                <select
-                                    className={`${input} py-1.5`}
-                                    value={column.dependsOn || ''}
-                                    onChange={(e) =>
-                                        setColumn(index, {
-                                            dependsOn: e.target.value || undefined,
-                                            // The cascade reads parentKeys; keep the two in step so a
-                                            // column edited here behaves like one that came from a template.
-                                            parentKeys: e.target.value ? [e.target.value] : undefined,
-                                        })
-                                    }
-                                >
-                                    <option value="">Always offers every choice</option>
-                                    {columns
-                                        .filter((_, i) => i !== index)
-                                        .map((other) => (
-                                            <option key={other.key} value={other.key}>
-                                                Narrowed by {other.label || other.key}
-                                            </option>
-                                        ))}
-                                </select>
-
-                                <p className="text-[10px] text-gray-400 font-mono">{column.key}</p>
+                                            <select
+                                                className={`${input} py-1.5 min-w-0`}
+                                                value={column.dependsOn || ''}
+                                                onChange={(e) =>
+                                                    setColumn(index, {
+                                                        dependsOn: e.target.value || undefined,
+                                                        parentKeys: e.target.value ? [e.target.value] : undefined,
+                                                    })
+                                                }
+                                            >
+                                                <option value="">No filter</option>
+                                                {columns
+                                                    .filter((_, i) => i !== index)
+                                                    .map((other) => (
+                                                        <option key={other.key} value={other.key}>
+                                                            Narrowed by {other.label || other.key}
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </div>
+                                        <p className="text-[10px] text-gray-400 font-mono">{column.key}</p>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
+                        )}
 
                         <button
                             type="button"

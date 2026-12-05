@@ -66,10 +66,77 @@ const Pricing = () => {
                         RP recharge pricing
                     </h1>
                     <p className="mt-4 text-base leading-7 text-gray-600 md:text-lg">
-                        Compare available recharge options by minimum amount, RP rate and validity.
+                        See feature usage rates and compare available RP recharge options by amount and validity.
                         Your wallet receives RP after your payment is confirmed.
                     </p>
                 </header>
+
+                <section className="mt-12" aria-labelledby="usage-rates-heading">
+                    <div className="mx-auto max-w-3xl text-center">
+                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-regx-orange">Feature usage</p>
+                        <h2 id="usage-rates-heading" className="mt-2 font-display text-3xl font-bold tracking-tight text-gray-900">
+                            RegX feature rates
+                        </h2>
+                        <p className="mt-3 text-sm leading-6 text-gray-600">
+                            These rates are currently displayed as a static guide and are not connected to automatic RP deductions.
+                        </p>
+                    </div>
+
+                    <div className="mt-7 grid gap-5 lg:grid-cols-3">
+                        <article className="rounded-2xl border border-orange-200 bg-orange-50/70 p-6 shadow-sm lg:col-span-1">
+                            <p className="text-sm font-semibold text-gray-600">Registration bundle</p>
+                            <p className="mt-3 text-4xl font-bold text-regx-orange">20 RP</p>
+                            <p className="mt-1 text-sm text-gray-600">per registration</p>
+                            <ul className="mt-5 space-y-3 text-sm leading-5 text-gray-700">
+                                <li>Registration and confirmation email</li>
+                                <li>Weigh-in recording and weight updates</li>
+                                <li>Fixtures and report generation</li>
+                                <li>First 3 certificate and ID-card generations</li>
+                                <li>One-time free email broadcast to all registration addresses</li>
+                            </ul>
+                            <p className="mt-4 border-t border-orange-200 pt-4 text-xs leading-5 text-gray-600">
+                                Weigh-in is included. The free broadcast applies only to email addresses collected through registrations, not custom recipient sheets.
+                            </p>
+                        </article>
+
+                        <article className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:col-span-2">
+                            <h3 className="text-lg font-semibold text-gray-900">Additional feature rates</h3>
+                            <dl className="mt-4 divide-y divide-gray-100">
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Certificate generation after the first 3</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">10 RP + 2 RP per certificate</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Individual certificate</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">10 RP each</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Individual ID card</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">8 RP each</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Standalone fixture</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">100 RP per category</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Excel data import</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">5 RP per row</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Broadcast</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">2.5 RP per broadcast</dd>
+                                </div>
+                                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                    <dt className="font-medium text-gray-800">Email broadcast to registered participants</dt>
+                                    <dd className="shrink-0 font-semibold text-gray-900">First send free, then 3.5 RP per recipient</dd>
+                                </div>
+                            </dl>
+                            <p className="mt-2 text-xs leading-5 text-gray-500">
+                                ID cards follow the same 3-generation allowance as certificates. The registered-participant email rate excludes custom recipient sheets.
+                            </p>
+                        </article>
+                    </div>
+                </section>
 
                 {loading ? (
                     <div className="flex min-h-64 items-center justify-center">

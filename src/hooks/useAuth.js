@@ -30,10 +30,11 @@ export const useAuth = () => {
 
     const actions = useMemo(
         () => ({
-            login: (email, password) => dispatch(loginThunk({ email, password })).unwrap(),
+            login: (email, password, turnstileToken) =>
+                dispatch(loginThunk({ email, password, turnstileToken })).unwrap(),
 
-            signup: (name, email, password, sports = []) =>
-                dispatch(signupThunk({ name, email, password, sports })).unwrap(),
+            signup: (name, email, password, sports = [], turnstileToken) =>
+                dispatch(signupThunk({ name, email, password, sports, turnstileToken })).unwrap(),
 
             googleLogin: (credentialResponse) =>
                 dispatch(googleLoginThunk(credentialResponse)).unwrap(),

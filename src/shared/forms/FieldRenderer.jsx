@@ -309,12 +309,16 @@ const readableSize = (bytes) => {
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
-const locationParentId = (level, schema, answers) => {
+const locationParentField = (level, schema) => {
     const parentType = { state: 'country', district: 'state' }[level];
 
     if (!parentType) return null;
 
-    const parent = (schema?.fields ?? []).find((f) => f.type === parentType);
+    return (schema?.fields ?? []).find((f) => f.type === parentType && f.enabled !== false) || null;
+};
+
+const locationParentId = (level, schema, answers) => {
+    const parent = locationParentField(level, schema);
 
     return parent ? answers[parent.key] || null : null;
 };
@@ -400,6 +404,7 @@ const FieldRenderer = ({ field, value, options = [], answers = {}, schema, disab
                     <LocationField
                         field={field}
                         level={field.type}
+                        hasParentField={Boolean(locationParentField(field.type, schema))}
                         parentId={locationParentId(field.type, schema, answers)}
                         value={value}
                         onChange={onChange}

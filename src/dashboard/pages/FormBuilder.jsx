@@ -8,7 +8,6 @@ import {
     Save,
     Eye,
     Rocket,
-    Plus,
     AlertTriangle,
     CheckCircle2,
     LayoutList,
@@ -73,7 +72,6 @@ import SeoSettings from '../components/SeoSettings';
 import ThemeSettings from '../components/ThemeSettings';
 import ReceiptEmailSettings from '../components/ReceiptEmailSettings';
 import FormDetails from '../components/FormDetails';
-import RegistrationWindow from '../components/RegistrationWindow';
 import RuleBuilder from '../components/RuleBuilder';
 import SubmissionsTable from '../components/SubmissionsTable';
 import SubmissionSummary from '../components/SubmissionSummary';
@@ -785,24 +783,24 @@ const FormBuilder = () => {
 
             {/* Fields */}
             {tab === 'fields' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+                <div className="grid grid-cols-1 lg:grid-cols-12 xl:gap-3 gap-2 items-start">
                     {/* Palette */}
-                    <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-sm p-2 h-fit">
+                    <div className="lg:col-span-3 xl:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm p-2 h-fit lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:flex lg:flex-col">
                         <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Add a field</p>
 
-                        <div className="space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                        <div className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto custom-scrollbar">
                             {FIELD_GROUPS.map(([group, types]) => (
                                 <div key={group}>
-                                    <p className="text-[10px] font-medium text-gray-400 mb-1.5">{group}</p>
-                                    <div className="grid grid-cols-2 gap-1.5 p-1">
+                                    <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide mb-1">{group}</p>
+                                    <div className="grid grid-cols-2 gap-1">
                                         {types.map(([type, label, Icon]) => (
                                             <button
                                                 key={type}
                                                 onClick={() => addField(type, label)}
-                                                className="flex items-center gap-2 text-left px-2 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors"
+                                                className="flex items-center gap-1.5 text-left px-1.5 py-1.5 text-[11px] leading-tight rounded-md border border-gray-200 text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors"
                                             >
-                                                <Icon className="w-3 h-3" />
-                                                <span>{label}</span>
+                                                <Icon className="w-3 h-3 shrink-0" />
+                                                <span className="min-w-0">{label}</span>
                                             </button>
                                         ))}
                                     </div>
@@ -812,7 +810,7 @@ const FormBuilder = () => {
                     </div>
 
                     {/* Canvas */}
-                    <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 shadow-sm p-2">
+                    <div className="lg:col-span-5 xl:col-span-6 bg-white rounded-2xl border border-gray-200 shadow-sm p-3">
                         <div className="flex items-center justify-between mb-3">
                             <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
                                 Form canvas ({fields.length} field{fields.length === 1 ? '' : 's'} · {sections.length} section{sections.length === 1 ? '' : 's'}
@@ -987,7 +985,7 @@ const FormBuilder = () => {
                     </div>
 
                     {/* Settings */}
-                    <div className="lg:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm h-fit">
+                    <div className="lg:col-span-4 xl:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm h-fit lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto custom-scrollbar">
                         <FieldSettings
                             field={selected}
                             schema={schema}
@@ -1035,9 +1033,10 @@ const FormBuilder = () => {
 
             {/* Open or closed, and when it closes by itself — saved at once. */}
             {tab === 'details' && (
-                <RegistrationWindow
+                <FormDetails
                     form={form}
-                    onChange={async (patch) => {
+                    event={event}
+                    onRegistrationChange={async (patch) => {
                         try {
                             await dispatch(updateForm({ formId, ...patch })).unwrap();
                             toast.success(
@@ -1050,13 +1049,6 @@ const FormBuilder = () => {
                             toast.error(error || 'Could not save.');
                         }
                     }}
-                />
-            )}
-
-            {tab === 'details' && (
-                <FormDetails
-                    form={form}
-                    event={event}
                     onChange={async (patch) => {
                         try {
                             await dispatch(updateForm({ formId, ...patch })).unwrap();

@@ -29,7 +29,7 @@ const describe = (date) =>
  *
  * Saved straight away; the public form says why it is closed.
  */
-const RegistrationWindow = ({ form, onChange }) => {
+const RegistrationWindow = ({ form, onChange, embedded = false }) => {
     const isActive = Number(form?.is_active ?? 1) === 1;
     const closesAt = fromServer(form?.closes_at);
     const passed = closesAt !== null && closesAt.getTime() < Date.now();
@@ -79,9 +79,10 @@ const RegistrationWindow = ({ form, onChange }) => {
 
     const StatusIcon = status.icon;
     const field = 'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-regx-orange';
+    const sectionClass = embedded ? 'space-y-3' : 'bg-white border border-gray-200 rounded-xl p-4 space-y-3';
 
     return (
-        <section className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+        <section className={sectionClass}>
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 className="font-semibold text-gray-900 flex items-center gap-2"><CalendarClock className="w-4 h-4 text-regx-orange" /> Registration window</h3>
@@ -150,7 +151,7 @@ const RegistrationWindow = ({ form, onChange }) => {
                     )}
                 </div>
                 <p className="text-[11px] text-gray-500">
-                    Midnight means the end of that day (23:59:59), so registrations are taken all day. Nothing needs to be running at that moment — from then on the form shows “Registration has closed”.
+                    Midnight closes the form at 23:59:59 on the selected day.
                 </p>
             </div>
         </section>
