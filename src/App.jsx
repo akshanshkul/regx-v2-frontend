@@ -43,6 +43,7 @@ const CreateEditEvent = lazy(() => import('./dashboard/pages/CreateEditEvent'));
 const Registrations = lazy(() => import('./dashboard/pages/Registrations'));
 const Notifications = lazy(() => import('./dashboard/pages/Notifications'));
 const TeamPermissions = lazy(() => import('./dashboard/pages/TeamPermissions'));
+const TeamKitsComingSoon = lazy(() => import('./dashboard/pages/TeamKitsComingSoon'));
 const Operations = lazy(() => import('./dashboard/pages/Operations'));
 const OfflineForms = lazy(() => import('./dashboard/pages/operations/OfflineForms'));
 const OfflineRegister = lazy(() => import('./dashboard/pages/operations/OfflineRegister'));
@@ -322,6 +323,7 @@ function AppRoutes() {
         <Route path="my-events" element={<MyEvents />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="team-permissions" element={<TeamPermissions />} />
+        <Route path="teamkits" element={<TeamKitsComingSoon />} />
         <Route path="guide" element={<Guide />} />
         <Route path="operations" element={<Operations />} />
         <Route path="profile" element={<Profile />} />

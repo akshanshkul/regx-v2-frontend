@@ -44,6 +44,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { path: '/dashboard/notifications', name: 'Notifications', icon: <Bell className="w-5 h-5" />, badge: unread > 0 ? (unread > 99 ? '99+' : unread) : null },
         { path: '/dashboard/team-permissions', name: 'Team & Permissions', icon: <Shield className="w-5 h-5" /> },
         { path: '/dashboard/guide', name: 'Guide', icon: <BookOpen className="w-5 h-5" /> },
+        { path: '/dashboard/teamkits', name: 'Team Kits', icon: <Trophy className="w-5 h-5" />, comingSoon: true },
         { path: '/dashboard/settings', name: 'Profile & Settings', icon: <Settings className="w-5 h-5" /> },
 
     ];
@@ -85,6 +86,11 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                                 {item.badge && (
                                     <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                                         {item.badge}
+                                    </span>
+                                )}
+                                {item.comingSoon && (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                        Soon
                                     </span>
                                 )}
                             </NavLink>

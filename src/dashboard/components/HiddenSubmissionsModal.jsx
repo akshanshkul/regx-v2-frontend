@@ -71,7 +71,7 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
 
     return (
         <div className="fixed inset-0 z-[110] flex items-start justify-center overflow-y-auto bg-black/50 backdrop-blur-sm px-4 py-8">
-            <div className="bg-white rounded-2xl w-full max-w-5xl shadow-2xl">
+            <div className="bg-white rounded-2xl w-full shadow-2xl">
                 <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-200">
                     <div>
                         <h3 className="font-bold text-gray-900 text-lg">Hidden registrations</h3>
