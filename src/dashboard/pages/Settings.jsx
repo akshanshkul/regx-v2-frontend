@@ -34,6 +34,7 @@ import {
     selectEventTypes,
 } from '../../store/slices/eventTypesSlice';
 import SettingsSkeleton from '../components/SettingsSkeleton';
+import FormIntegrationsSettings from '../components/FormIntegrationsSettings';
 import api from '../../services/api';
 
 const NOTIFICATIONS = [
@@ -569,6 +570,8 @@ const Settings = () => {
                             </div>
                         </div>
                     </Card>
+
+                    <FormIntegrationsSettings />
 
                     <Card
                         icon={KeyRound}
