@@ -11,6 +11,7 @@ import SendCertificatesModal from '../components/SendCertificatesModal';
 import toast from 'react-hot-toast';
 import { encodeId } from '../../shared/utils/ids';
 import api from '../../services/api';
+import { loadThemeFont } from '../../forms/themes';
 import {
     createCertificate,
     deleteCertificate,
@@ -80,6 +81,74 @@ const getStatusColor = (status) => {
     }
 };
 
+const PREVIEW_FONT_QUERIES = {
+    'Libre Baskerville': 'Libre+Baskerville:wght@400;700',
+    MonteCarlo: 'MonteCarlo',
+    Kalam: 'Kalam:wght@300;400;700',
+    Montserrat: 'Montserrat:wght@400;500;600;700',
+    Ubuntu: 'Ubuntu:wght@400;500;700',
+    'Dancing Script': 'Dancing+Script:wght@400;500;600;700',
+    Pacifico: 'Pacifico',
+    'Indie Flower': 'Indie+Flower',
+    'Alex Brush': 'Alex+Brush',
+    Marcellus: 'Marcellus',
+    'Noto Sans Devanagari': 'Noto+Sans+Devanagari:wght@400;500;700',
+    'Noto Serif Devanagari': 'Noto+Serif+Devanagari:wght@400;500;700',
+};
+
+const previewValue = (variable, data) => {
+    const isCode = variable.kind === 'qrcode' || variable.kind === 'barcode';
+    const sample = data[isCode ? variable.sourceKey || variable.var_key : variable.var_key];
+
+    if (isCode && variable.payloadMode === 'custom') {
+        return variable.payload || 'Enter code value';
+    }
+
+    if (sample !== undefined && sample !== null && typeof sample !== 'object' && sample !== '') {
+        return String(sample);
+    }
+
+    if (variable.kind === 'text' && variable.fallback?.trim()) {
+        return variable.fallback.trim();
+    }
+
+    if (variable.var_key === 'certificate_number') return 'CERT-2026-0001';
+    if (variable.var_key === 'issue_date') {
+        return new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+    }
+
+    return variable.label || variable.var_key;
+};
+
+const normalizePreviewVariables = (variables) => (Array.isArray(variables) ? variables : []).map((variable, index) => {
+    const options = variable.options ?? {};
+    const kind = options.kind || 'text';
+
+    return {
+        placementId: options.placement_id || `preview-${variable.id ?? index}`,
+        var_key: variable.var_key,
+        label: variable.label || variable.var_key,
+        x: Number(variable.x) || 0,
+        y: Number(variable.y) || 0,
+        font_size: Number(variable.font_size) || 18,
+        font_family: variable.font_family || 'Arial',
+        color: variable.color || '#111827',
+        align: variable.align || 'left',
+        kind,
+        fit: options.fit === 'cover' ? 'cover' : 'contain',
+        payloadMode: options.payload_mode === 'custom' ? 'custom' : 'field',
+        payload: String(options.payload ?? ''),
+        sourceKey: options.source_key || variable.var_key,
+        fallback: String(options.fallback ?? ''),
+        w: Number(options.w) || (kind === 'image' ? 25 : kind === 'barcode' ? 40 : 18),
+        h: Number(options.h) || (kind === 'image' ? 35 : kind === 'barcode' ? 12 : 18),
+    };
+});
+
 // ─────────────────────────────────────────────────────────────
 // MAIN PAGE
 // ─────────────────────────────────────────────────────────────
@@ -125,6 +194,11 @@ const IdCardCertificateModule = () => {
 
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [selectedCollection, setSelectedCollection] = useState(null);
+    const [previewTarget, setPreviewTarget] = useState(null);
+    const [previewContent, setPreviewContent] = useState(null);
+    const [previewLoading, setPreviewLoading] = useState(false);
+    const [previewWidth, setPreviewWidth] = useState(0);
+    const previewCanvasRef = useRef(null);
 
     // ── Click outside to close menu ────────────────────────────
     useEffect(() => {
@@ -276,12 +350,73 @@ const IdCardCertificateModule = () => {
 
             toast.success(result.message || 'Certificates generated.');
             await load();
+            setPreviewTarget(null);
+            setPreviewContent(null);
         } catch (error) {
             toast.error(errorMessage(error, 'Could not generate the certificates.'));
         } finally {
             setBusyId(null);
         }
     };
+
+    const handlePreview = async (collection) => {
+        setPreviewTarget(collection);
+        setPreviewContent(null);
+        setPreviewLoading(true);
+        setPreviewWidth(0);
+
+        try {
+            const response = await api.get(`/certificates/${collection.id}/variables`);
+            const data = response?.data ?? {};
+
+            if (!data.templateUrl) {
+                throw new Error('Upload the artwork and finish the layout before previewing.');
+            }
+
+            const variables = normalizePreviewVariables(data.variables);
+
+            setPreviewContent({
+                templateUrl: data.templateUrl,
+                previewData: data.previewData ?? {},
+                variables,
+                page: data.page ?? { width: 297, height: 210 },
+            });
+        } catch (error) {
+            setPreviewTarget(null);
+            toast.error(errorMessage(error, 'Could not load the preview.'));
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
+
+    const closePreview = () => {
+        if (previewTarget && busyId === previewTarget.id) return;
+        setPreviewTarget(null);
+        setPreviewContent(null);
+    };
+
+    useEffect(() => {
+        if (!previewCanvasRef.current || typeof ResizeObserver === 'undefined') return undefined;
+
+        const observer = new ResizeObserver(([entry]) => {
+            setPreviewWidth(entry.contentRect.width);
+        });
+        observer.observe(previewCanvasRef.current);
+
+        return () => observer.disconnect();
+    }, [previewTarget, previewContent]);
+
+    useEffect(() => {
+        previewContent?.variables.forEach(({ font_family: fontFamily }) => {
+            const font = PREVIEW_FONT_QUERIES[fontFamily];
+            if (!font) return;
+
+            loadThemeFont({
+                key: `certificate-${fontFamily.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                font,
+            });
+        });
+    }, [previewContent]);
 
     /**
      * The whole batch as one file.
@@ -307,6 +442,119 @@ const IdCardCertificateModule = () => {
             URL.revokeObjectURL(url);
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Nothing to download yet.');
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const handleDownloadDetails = async (collection, variables = null) => {
+        setBusyId(collection.id);
+
+        try {
+            let exportVariables = variables;
+            if (!exportVariables) {
+                const setup = await api.get(`/certificates/${collection.id}/variables`);
+                exportVariables = normalizePreviewVariables(setup?.data?.variables);
+            }
+
+            if (!exportVariables.some((variable) => variable.var_key === 'certificate_number')) {
+                throw new Error('Add the certificate number field to this layout before exporting details.');
+            }
+
+            const response = await api.get(`/certificates/${collection.id}/generated?include_data=1`);
+            const files = response?.data?.generated?.files ?? [];
+
+            if (!Array.isArray(files) || files.length === 0) {
+                throw new Error('Generate certificates first to download their details.');
+            }
+
+            const orderedVariables = [
+                ...exportVariables.filter((variable) => variable.var_key === 'certificate_number'),
+                ...exportVariables.filter((variable) => variable.var_key !== 'certificate_number'),
+            ];
+            const seenColumns = new Set();
+            const columns = orderedVariables.reduce((result, variable) => {
+                const isCode = variable.kind === 'qrcode' || variable.kind === 'barcode';
+                const isCustomCode = isCode && variable.payloadMode === 'custom';
+                const key = isCustomCode
+                    ? `custom:${variable.placementId}`
+                    : isCode ? variable.sourceKey || variable.var_key : variable.var_key;
+
+                if (!key || seenColumns.has(key)) return result;
+                seenColumns.add(key);
+                result.push({
+                    key,
+                    label: isCustomCode
+                        ? `${variable.label} (code value)`
+                        : variable.label || variable.var_key,
+                    value: isCustomCode ? variable.payload : undefined,
+                    kind: variable.kind,
+                });
+
+                return result;
+            }, []);
+
+            const rows = files.map((file) => columns.map((column) => {
+                if (column.value !== undefined) return column.value;
+
+                let value = file.data_snapshot?.[column.key];
+                if (value === undefined || value === null) {
+                    if (column.key === 'certificate_number') value = file.certificate_number;
+                    else if (column.key === 'reference') value = file.reference;
+                }
+
+                if (Array.isArray(value)) {
+                    return value.map((item) => item?.name ?? item).join('; ');
+                }
+                if (value && typeof value === 'object') {
+                    return value.name ?? value.value ?? '';
+                }
+
+                return value ?? '';
+            }));
+            const ExcelJS = (await import('exceljs')).default;
+            const workbook = new ExcelJS.Workbook();
+            workbook.creator = 'RegX';
+            workbook.created = new Date();
+
+            const worksheet = workbook.addWorksheet('Certificate Details', {
+                views: [{ state: 'frozen', ySplit: 1 }],
+            });
+            worksheet.addRow(columns.map((column) => column.label));
+            rows.forEach((row) => worksheet.addRow(row));
+
+            const header = worksheet.getRow(1);
+            header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEC4D2D' } };
+            worksheet.autoFilter = {
+                from: { row: 1, column: 1 },
+                to: { row: worksheet.rowCount, column: worksheet.columnCount },
+            };
+            worksheet.columns = columns.map((column, index) => {
+                const longest = rows.reduce(
+                    (max, row) => Math.max(max, String(row[index] ?? '').length),
+                    String(column.label).length
+                );
+
+                return { width: Math.min(Math.max(longest + 2, 12), 40) };
+            });
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const fileName = collection.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+
+            link.href = url;
+            link.download = `${fileName || 'certificates'}-details.xlsx`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            toast.error(errorMessage(error, 'Could not download certificate details.'));
         } finally {
             setBusyId(null);
         }
@@ -605,31 +853,15 @@ const IdCardCertificateModule = () => {
                                                         disabled={!collection.isSetUp || busyId === collection.id}
                                                         onClick={() => {
                                                             setActiveMenuId(null);
-                                                            handleGenerateNow(collection);
+                                                            handlePreview(collection);
                                                         }}
                                                         className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 disabled:opacity-40"
                                                         title={collection.isSetUp
-                                                            ? 'Run it again even though nothing has changed'
+                                                            ? 'Preview one item before generating the full collection'
                                                             : 'Set up the artwork and fields first'}
                                                     >
-                                                        <Award className="w-4 h-4 text-gray-400" />
-                                                        {collection.canDownload ? 'Generate again' : 'Generate'}
-                                                    </button>
-
-                                                    <button
-                                                        role="menuitem"
-                                                        disabled={!collection.canDownload || busyId === collection.id}
-                                                        onClick={() => {
-                                                            setActiveMenuId(null);
-                                                            handleDownload(collection);
-                                                        }}
-                                                        className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 disabled:opacity-40"
-                                                        title={collection.canDownload
-                                                            ? 'Download them all as one file'
-                                                            : 'Nothing has been generated yet'}
-                                                    >
-                                                        <Download className="w-4 h-4 text-gray-400" />
-                                                        Download
+                                                        <Eye className="w-4 h-4 text-gray-400" />
+                                                        Preview
                                                     </button>
 
                                                     {/* Only where emailing has been turned on in Setup. */}
@@ -696,7 +928,7 @@ const IdCardCertificateModule = () => {
                                     )}
 
                                     {/* Action Buttons */}
-                                    <div className="mt-auto pt-2 border-t border-gray-100 grid grid-cols-2 gap-2">
+                                    <div className={`mt-auto pt-2 border-t border-gray-100 grid ${collection.canDownload ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
                                         <button
                                             onClick={() => navigate(`/dashboard/certificates/setup/${encodeId(collection.id)}`)}
                                             title={collection.isSetUp
@@ -711,24 +943,15 @@ const IdCardCertificateModule = () => {
                                             <span className="truncate">{collection.isSetUp ? 'Layout' : 'Set up'}</span>
                                         </button>
 
-                                        {/*
-                                          Once they exist and are current, getting hold of them is
-                                          what you came for, so the second button becomes Download.
-                                          Something changed since the last run puts Generate back:
-                                          the file that exists is no longer of the thing on screen,
-                                          and offering to download it would be offering the wrong
-                                          thing. With nothing to make and nothing made, Generate
-                                          stays but says why it cannot run.
-                                        */}
                                         {collection.canDownload && !collection.canGenerate ? (
                                             <button
                                                 onClick={() => handleDownload(collection)}
                                                 disabled={busyId === collection.id}
-                                                title="Download every certificate as one PDF"
+                                                title="Download the generated certificates or ID cards"
                                                 className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-medium
                    bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200
                    border border-emerald-200 hover:border-emerald-300
-                   transition-colors min-w-0 disabled:opacity-40 disabled:hover:bg-emerald-50"
+                   transition-colors min-w-0 disabled:opacity-40"
                                             >
                                                 {busyId === collection.id
                                                     ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
@@ -737,15 +960,11 @@ const IdCardCertificateModule = () => {
                                             </button>
                                         ) : (
                                             <button
-                                                onClick={() => handleGenerateNow(collection)}
-                                                disabled={!collection.canGenerate || busyId === collection.id}
-                                                title={
-                                                    !collection.isSetUp
-                                                        ? 'Set up the artwork and fields first'
-                                                        : collection.canGenerate
-                                                            ? 'Make them for everyone on the attached form'
-                                                            : 'Already up to date — nothing has changed since the last run'
-                                                }
+                                                onClick={() => handlePreview(collection)}
+                                                disabled={!collection.isSetUp || busyId === collection.id}
+                                                title={collection.isSetUp
+                                                    ? 'Preview one item before generating the full collection'
+                                                    : 'Set up the artwork and fields first'}
                                                 className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-medium
                    bg-orange-50 text-orange-600 hover:bg-orange-100 active:bg-orange-200
                    border border-orange-200 hover:border-orange-300
@@ -753,8 +972,26 @@ const IdCardCertificateModule = () => {
                                             >
                                                 {busyId === collection.id
                                                     ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
-                                                    : <Award className="w-3.5 h-3.5 shrink-0" />}
-                                                <span className="truncate">Generate</span>
+                                                    : <Eye className="w-3.5 h-3.5 shrink-0" />}
+                                                <span className="truncate">Preview</span>
+                                            </button>
+                                        )}
+                                        {collection.canDownload && (
+                                            <button
+                                                onClick={() => handleDownloadDetails(collection)}
+                                                disabled={busyId === collection.id}
+                                                title={collection.canGenerate
+                                                    ? 'Download details from the previous generated batch'
+                                                    : 'Download certificate numbers and printed fields'}
+                                                className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-medium
+                   bg-blue-50 text-blue-700 hover:bg-blue-100 active:bg-blue-200
+                   border border-blue-200 hover:border-blue-300
+                   transition-colors min-w-0 disabled:opacity-40"
+                                            >
+                                                {busyId === collection.id
+                                                    ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                                                    : <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />}
+                                                <span className="truncate">Data sheet</span>
                                             </button>
                                         )}
                                     </div>
@@ -763,11 +1000,16 @@ const IdCardCertificateModule = () => {
                                     <div className="flex items-center justify-between pt-1.5 border-t border-gray-100">
                                         <div className="flex items-center gap-1">
                                             <button
-                                                onClick={() => navigate(`/dashboard/certificates/view/${encodeId(collection.id)}`)}
-                                                className="p-1.5 rounded-lg text-gray-400 hover:text-regx-orange hover:bg-orange-50 transition-colors"
-                                                title="View"
+                                                onClick={() => (
+                                                    collection.isSetUp
+                                                        ? handlePreview(collection)
+                                                        : navigate(`/dashboard/certificates/setup/${encodeId(collection.id)}`)
+                                                )}
+                                                className="inline-flex items-center gap-1 p-1.5 rounded-lg text-gray-400 hover:text-regx-orange hover:bg-orange-50 transition-colors"
+                                                title={collection.isSetUp ? 'Preview one certificate or ID card' : 'Set up this collection first'}
                                             >
                                                 <Eye className="w-4 h-4" />
+                                                <span className="text-[11px]">Preview</span>
                                             </button>
                                             <button
                                                 onClick={() => navigate(`/dashboard/certificates/connect/${encodeId(collection.id)}`)}
@@ -851,6 +1093,193 @@ const IdCardCertificateModule = () => {
                     </div>
                 )}
             </div>
+
+            {previewTarget && (
+                <div
+                    className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 py-6"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) closePreview();
+                    }}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="certificate-preview-title"
+                        className="bg-white rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col"
+                    >
+                        <div className="flex items-center justify-between gap-4 p-4 border-b border-gray-100 shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <span className={`p-2 rounded-xl ${previewTarget.type === 'idcard' ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'}`}>
+                                    {previewTarget.type === 'idcard'
+                                        ? <IdCard className="w-5 h-5" />
+                                        : <Award className="w-5 h-5" />}
+                                </span>
+                                <div className="min-w-0">
+                                    <h2 id="certificate-preview-title" className="font-bold text-gray-900 truncate">
+                                        Preview · {previewTarget.name}
+                                    </h2>
+                                    <p className="text-xs text-gray-500">
+                                        Review one sample before generating the full collection.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closePreview}
+                                disabled={busyId === previewTarget.id}
+                                aria-label="Close preview"
+                                className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg disabled:opacity-40"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-4 sm:p-6 overflow-y-auto">
+                            {previewLoading && (
+                                <div className="min-h-64 flex items-center justify-center gap-2 text-sm text-gray-500">
+                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                    Preparing one-item preview…
+                                </div>
+                            )}
+
+                            {!previewLoading && previewContent && (
+                                <div className="space-y-3">
+                                    <p className="text-xs text-gray-500">
+                                        This is a sample only; previewing does not create or replace generated files.
+                                    </p>
+                                    <div className="flex justify-center rounded-xl bg-gray-50 border border-gray-200 p-3 sm:p-5 overflow-auto">
+                                        <div
+                                            ref={previewCanvasRef}
+                                            className="relative w-full rounded-lg overflow-hidden border border-gray-200 bg-white shadow-sm"
+                                            style={{
+                                                aspectRatio: `${previewContent.page.width} / ${previewContent.page.height}`,
+                                                maxWidth: previewContent.page.width >= previewContent.page.height ? 960 : 520,
+                                            }}
+                                        >
+                                            <img
+                                                src={previewContent.templateUrl}
+                                                alt=""
+                                                className="absolute inset-0 w-full h-full object-contain"
+                                            />
+                                            {previewContent.variables.map((variable) => {
+                                                const sample = previewContent.previewData[variable.var_key];
+                                                const samplePhoto = variable.kind === 'image' && sample?._type === 'image'
+                                                    ? sample
+                                                    : null;
+                                                const page = previewContent.page;
+                                                const width = previewWidth || 600;
+                                                const fontSize = variable.font_size * (25.4 / 72) * (width / Math.max(1, page.width));
+                                                const isImage = variable.kind === 'image';
+
+                                                return (
+                                                    <div
+                                                        key={variable.placementId}
+                                                        style={{
+                                                            left: `${variable.x}%`,
+                                                            top: `${variable.y}%`,
+                                                            color: variable.color,
+                                                            fontFamily: variable.font_family === 'Georgia' ? 'Times New Roman' : variable.font_family,
+                                                            fontSize: `${fontSize}px`,
+                                                            lineHeight: 1,
+                                                            transform: `translate(${isImage ? '-50%' : variable.align === 'center' ? '-50%' : variable.align === 'right' ? '-100%' : '0'}, -50%)`,
+                                                        }}
+                                                        className="absolute whitespace-nowrap"
+                                                    >
+                                                        {variable.kind === 'text' ? (
+                                                            previewValue(variable, previewContent.previewData)
+                                                        ) : (
+                                                            <span
+                                                                className="relative flex items-center justify-center overflow-hidden text-[9px] text-gray-600 bg-white/70"
+                                                                style={{
+                                                                    width: `${Math.max(14, (variable.w / 100) * width)}px`,
+                                                                    height: `${Math.max(10, (variable.h / 100) * width * (page.height / page.width))}px`,
+                                                                    backgroundImage: samplePhoto?.url
+                                                                        ? undefined
+                                                                        : 'repeating-linear-gradient(45deg, rgba(17,24,39,.12) 0 3px, transparent 3px 6px)',
+                                                                    border: '1px solid rgba(17,24,39,.35)',
+                                                                }}
+                                                            >
+                                                                {samplePhoto?.url ? (
+                                                                    <img
+                                                                        src={samplePhoto.url}
+                                                                        alt=""
+                                                                        className="absolute inset-0 w-full h-full"
+                                                                        style={{ objectFit: variable.fit }}
+                                                                    />
+                                                                ) : (
+                                                                    variable.kind === 'qrcode'
+                                                                        ? 'QR'
+                                                                        : variable.kind === 'barcode' ? '|||' : 'PHOTO'
+                                                                )}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                    <p className="text-[11px] text-gray-500 text-center">
+                                        {previewContent.page.width} × {previewContent.page.height} mm · one sample
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-3 p-4 bg-gray-50 border-t border-gray-100 shrink-0">
+                            <button
+                                type="button"
+                                onClick={closePreview}
+                                disabled={busyId === previewTarget.id}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40"
+                            >
+                                Close
+                            </button>
+                            <div className="flex flex-col-reverse sm:flex-row gap-2">
+                                {previewTarget.canDownload && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDownload(previewTarget)}
+                                        disabled={previewLoading || busyId === previewTarget.id}
+                                        className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-40"
+                                    >
+                                        {busyId === previewTarget.id
+                                            ? <Loader2 className="w-4 h-4 animate-spin" />
+                                            : <Download className="w-4 h-4" />}
+                                        Download previous batch
+                                    </button>
+                                )}
+                                {previewContent?.variables.some((variable) => variable.var_key === 'certificate_number') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDownloadDetails(previewTarget, previewContent.variables)}
+                                        disabled={!previewTarget.canDownload || previewLoading || busyId === previewTarget.id}
+                                        title={previewTarget.canDownload
+                                            ? 'Download the certificate number and fields printed on each generated item'
+                                            : 'Generate the collection before downloading its details'}
+                                        className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-40"
+                                    >
+                                        {busyId === previewTarget.id
+                                            ? <Loader2 className="w-4 h-4 animate-spin" />
+                                            : <FileSpreadsheet className="w-4 h-4" />}
+                                        Download details sheet
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => handleGenerateNow(previewTarget)}
+                                    disabled={previewLoading || !previewContent || busyId === previewTarget.id}
+                                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-regx-orange rounded-lg hover:bg-orange-600 disabled:opacity-40 disabled:hover:bg-regx-orange"
+                                >
+                                    {busyId === previewTarget.id
+                                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                                        : <Award className="w-4 h-4" />}
+                                    {previewTarget.canDownload ? 'Regenerate all' : 'Generate all'} {previewTarget.type === 'idcard' ? 'ID cards' : 'certificates'}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            )}
 
             {/* ═══════════════════════════════════════════════════
                 CREATE COLLECTION MODAL

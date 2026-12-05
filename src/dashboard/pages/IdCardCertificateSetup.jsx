@@ -7,6 +7,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useRouteIds } from '../../shared/utils/ids';
+import { loadThemeFont } from '../../forms/themes';
 
 const control =
     'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -56,7 +57,39 @@ const CODE_DEFAULTS = {
     image: { w: 25, h: 35 },
 };
 
-const FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Georgia', 'Courier New'];
+const FONTS = [
+    'Arial',
+    'Helvetica',
+    'Times New Roman',
+    'Georgia',
+    'Courier New',
+    'Libre Baskerville',
+    'MonteCarlo',
+    'Kalam',
+    'Montserrat',
+    'Ubuntu',
+    'Dancing Script',
+    'Pacifico',
+    'Indie Flower',
+    'Alex Brush',
+    'Marcellus',
+    'Noto Sans Devanagari',
+    'Noto Serif Devanagari',
+];
+const GOOGLE_FONT_QUERIES = {
+    'Libre Baskerville': 'Libre+Baskerville:wght@400;700',
+    MonteCarlo: 'MonteCarlo',
+    Kalam: 'Kalam:wght@300;400;700',
+    Montserrat: 'Montserrat:wght@400;500;600;700',
+    Ubuntu: 'Ubuntu:wght@400;500;700',
+    'Dancing Script': 'Dancing+Script:wght@400;500;600;700',
+    Pacifico: 'Pacifico',
+    'Indie Flower': 'Indie+Flower',
+    'Alex Brush': 'Alex+Brush',
+    Marcellus: 'Marcellus',
+    'Noto Sans Devanagari': 'Noto+Sans+Devanagari:wght@400;500;700',
+    'Noto Serif Devanagari': 'Noto+Serif+Devanagari:wght@400;500;700',
+};
 const BARCODE_SYMBOLOGIES = [
     ['C128', 'Code 128'],
     ['C39', 'Code 39'],
@@ -160,6 +193,7 @@ const IdCardCertificateSetup = () => {
 
     const canvas = useRef(null);
     const dragging = useRef(null);
+    const resizing = useRef(null);
 
     /**
      * Works the field list out again.
@@ -249,6 +283,18 @@ const IdCardCertificateSetup = () => {
     }, [load]);
 
     useEffect(() => {
+        variables.forEach(({ font_family: fontFamily }) => {
+            const fontQuery = GOOGLE_FONT_QUERIES[fontFamily];
+            if (!fontQuery) return;
+
+            loadThemeFont({
+                key: `certificate-${fontFamily.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                font: fontQuery,
+            });
+        });
+    }, [variables]);
+
+    useEffect(() => {
         if (!canvas.current || typeof ResizeObserver === 'undefined') return undefined;
 
         const observer = new ResizeObserver(([entry]) => {
@@ -318,25 +364,86 @@ const IdCardCertificateSetup = () => {
         if (selected === placementId) setSelected(null);
     };
 
-    const startDrag = (placementId) => (event) => {
+    const startDrag = (variable) => (event) => {
         event.preventDefault();
-        dragging.current = placementId;
-        setSelected(placementId);
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const anchorX = variable.kind === 'image'
+            ? 0.5
+            : variable.align === 'center' ? 0.5 : variable.align === 'right' ? 1 : 0;
+
+        dragging.current = {
+            placementId: variable.placementId,
+            pointerOffsetX: event.clientX - bounds.left,
+            pointerOffsetY: event.clientY - bounds.top,
+            anchorOffsetX: bounds.width * anchorX,
+            anchorOffsetY: bounds.height / 2,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setSelected(variable.placementId);
+    };
+
+    const startResize = (variable) => (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const bounds = canvas.current?.getBoundingClientRect();
+        if (!bounds) return;
+
+        resizing.current = {
+            placementId: variable.placementId,
+            kind: variable.kind,
+            startX: event.clientX,
+            startY: event.clientY,
+            startFontSize: variable.font_size,
+            startW: variable.w,
+            startH: variable.h,
+            canvasWidth: bounds.width,
+            canvasHeight: bounds.height,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setSelected(variable.placementId);
     };
 
     const onMove = (event) => {
-        if (!dragging.current || !canvas.current) return;
+        if (!canvas.current) return;
 
         const box = canvas.current.getBoundingClientRect();
 
-        update(dragging.current, {
-            x: Math.round(Math.min(100, Math.max(0, ((event.clientX - box.left) / box.width) * 100)) * 100) / 100,
-            y: Math.round(Math.min(100, Math.max(0, ((event.clientY - box.top) / box.height) * 100)) * 100) / 100,
+        if (resizing.current) {
+            const resize = resizing.current;
+            const deltaX = event.clientX - resize.startX;
+            const deltaY = event.clientY - resize.startY;
+
+            if (resize.kind === 'text') {
+                const fontScale = (25.4 / 72) * (resize.canvasWidth / Math.max(1, page.width));
+                const fontDelta = ((deltaX + deltaY) / 2) / Math.max(fontScale, 0.01);
+                const fontSize = Math.min(120, Math.max(6, resize.startFontSize + fontDelta));
+
+                update(resize.placementId, { font_size: Math.round(fontSize * 2) / 2 });
+            } else {
+                update(resize.placementId, {
+                    w: Math.min(100, Math.max(2, resize.startW + (2 * deltaX / resize.canvasWidth) * 100)),
+                    h: Math.min(100, Math.max(2, resize.startH + (2 * deltaY / resize.canvasHeight) * 100)),
+                });
+            }
+
+            return;
+        }
+
+        if (!dragging.current) return;
+
+        const drag = dragging.current;
+        const x = ((event.clientX - box.left - drag.pointerOffsetX + drag.anchorOffsetX) / box.width) * 100;
+        const y = ((event.clientY - box.top - drag.pointerOffsetY + drag.anchorOffsetY) / box.height) * 100;
+
+        update(drag.placementId, {
+            x: Math.round(Math.min(100, Math.max(0, x)) * 100) / 100,
+            y: Math.round(Math.min(100, Math.max(0, y)) * 100) / 100,
         });
     };
 
     const endDrag = () => {
         dragging.current = null;
+        resizing.current = null;
     };
 
     // -------------------------------------------------------------- saving
@@ -693,7 +800,7 @@ const IdCardCertificateSetup = () => {
                         ref={canvas}
                         onPointerMove={onMove}
                         onPointerUp={endDrag}
-                        onPointerLeave={endDrag}
+                        onPointerCancel={endDrag}
                         className="relative w-full rounded-xl overflow-hidden border border-gray-200 bg-gray-50 select-none"
                         // The real shape of the page, so what is on screen is
                         // what comes out of the printer.
@@ -719,11 +826,19 @@ const IdCardCertificateSetup = () => {
                             const previewFontSize = v.font_size * (25.4 / 72) * (previewWidth / Math.max(1, page.width));
 
                             return (
-                                <button
+                                <div
                                     key={v.placementId}
-                                    type="button"
-                                    onPointerDown={startDrag(v.placementId)}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={`${v.label}: ${v.kind === 'image' ? 'Photo placement' : displayPreviewValue(v, previewData)}`}
+                                    onPointerDown={startDrag(v)}
                                     onClick={() => setSelected(v.placementId)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter' || event.key === ' ') {
+                                            event.preventDefault();
+                                            setSelected(v.placementId);
+                                        }
+                                    }}
                                     style={{
                                         left: `${v.x}%`,
                                         top: `${v.y}%`,
@@ -777,7 +892,17 @@ const IdCardCertificateSetup = () => {
                                             )}
                                         </span>
                                     )}
-                                </button>
+                                    {selected === v.placementId && (
+                                        <button
+                                            type="button"
+                                            aria-label={`Resize ${v.label}`}
+                                            title="Drag to resize"
+                                            onPointerDown={startResize(v)}
+                                            onClick={(event) => event.stopPropagation()}
+                                            className="absolute -bottom-1.5 -right-1.5 z-10 h-3.5 w-3.5 rounded-sm border-2 border-white bg-regx-orange shadow cursor-nwse-resize touch-none"
+                                        />
+                                    )}
+                                </div>
                             );
                         })}
                     </div>
