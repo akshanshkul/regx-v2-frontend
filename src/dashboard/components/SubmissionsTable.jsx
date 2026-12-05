@@ -368,6 +368,10 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                 return;
             }
 
+            const requestId = globalThis.crypto?.randomUUID?.()
+                ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            await api.post(`/forms/${formId}/submissions/export/charge`, { requestId });
+
             if (kind === 'excel') await exportExcel(payload.sheet, labels.formName);
             if (kind === 'pdf') await exportPdf(rows, labels);
             if (kind === 'print') printSubmissions(rows, labels);

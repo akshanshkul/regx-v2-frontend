@@ -10,6 +10,7 @@ import { formatRp, formatWalletDate } from './walletFormat';
 
 const transactionName = (type) => ({
     recharge_credit: 'Recharge credit',
+    service_consume: 'Service usage',
     welcome_credit: 'Welcome credit',
     service_debit: 'Service debit',
     expired_rp: 'Expired RP',
@@ -44,6 +45,9 @@ const WalletOverview = () => {
     const wallet = data?.wallet || {};
     const cards = [
         { label: 'Available RP', value: formatRp(wallet.availableBalance), icon: Coins, tone: 'text-regx-orange bg-orange-50' },
+        ...(Number(wallet.overdraftBalance) > 0
+            ? [{ label: 'Overdraft owed', value: formatRp(wallet.overdraftBalance), icon: TrendingDown, tone: 'text-rose-700 bg-rose-50' }]
+            : []),
         { label: 'Total recharged', value: formatRp(wallet.totalRecharged), icon: TrendingUp, tone: 'text-emerald-700 bg-emerald-50' },
         { label: 'Total consumed', value: formatRp(wallet.totalConsumed), icon: TrendingDown, tone: 'text-blue-700 bg-blue-50' },
         { label: 'Total expired', value: formatRp(wallet.totalExpired), icon: Clock3, tone: 'text-gray-700 bg-gray-100' },

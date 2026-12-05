@@ -22,6 +22,7 @@ const StandaloneFixtures = () => {
     const { collectionId, fixtureId } = useParams();
     const navigate = useNavigate();
     const [types, setTypes] = useState([]);
+    const [sports, setSports] = useState([]);
     const [collections, setCollections] = useState([]);
     const [collection, setCollection] = useState(null);
     const [fixtures, setFixtures] = useState([]);
@@ -33,6 +34,7 @@ const StandaloneFixtures = () => {
     const [fixtureAction, setFixtureAction] = useState(null);
     const [collectionName, setCollectionName] = useState('');
     const [fixtureType, setFixtureType] = useState('');
+    const [sport, setSport] = useState('');
     const [fixtureName, setFixtureName] = useState('');
     const [players, setPlayers] = useState([]);
     const [fileName, setFileName] = useState('');
@@ -116,6 +118,30 @@ const StandaloneFixtures = () => {
         // Route ids identify the current collection and draw.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [collectionId, fixtureId]);
+
+    useEffect(() => {
+        api.get('/event-types?status=1')
+            .then(async (response) => {
+                const data = response?.data ?? response;
+                const eventTypes = Array.isArray(data) ? data : data?.data ?? [];
+                const sportTypes = eventTypes.filter((type) => Boolean(Number(type.is_sport)));
+                const subtypeLists = await Promise.all(sportTypes.map((type) =>
+                    api.get(`/event-subtypes?status=1&type_id=${encodeURIComponent(type.id)}`)
+                        .then((result) => {
+                            const subtypes = result?.data ?? result;
+                            return (Array.isArray(subtypes) ? subtypes : subtypes?.data ?? [])
+                                .map((subtype) => ({ id: String(subtype.id), name: subtype.name }))
+                                .filter((subtype) => subtype.id && subtype.name);
+                        })
+                ));
+                const activeSports = subtypeLists.flat();
+                setSports(activeSports);
+                setSport((current) => current || activeSports[0]?.id || '');
+            })
+            .catch((error) => {
+                setLoadError(errorMessage(error, 'Could not load sport options.'));
+            });
+    }, []);
 
     useEffect(() => {
         if (collectionId && !fixtureId && !loading && !cameraOn) scanInput.current?.focus();
@@ -204,10 +230,10 @@ const StandaloneFixtures = () => {
 
     const createCollection = async (event) => {
         event.preventDefault();
-        if (!collectionName.trim() || !fixtureType) return;
+        if (!collectionName.trim() || !fixtureType || !sport) return;
         setBusy(true);
         try {
-            const data = await api.post('/standalone-fixtures', { name: collectionName.trim(), fixtureType });
+            const data = await api.post('/standalone-fixtures', { name: collectionName.trim(), fixtureType, sport });
             toast.success('Fixture collection created');
             navigate(`${base}/${data.collection.id}`);
         } catch (error) {
@@ -475,7 +501,7 @@ const StandaloneFixtures = () => {
                     <p className="mt-1 text-sm text-gray-500">Build fixtures directly from player lists, without a registration form.</p>
                 </header>
 
-                <form onSubmit={createCollection} className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <form onSubmit={createCollection} className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
                     <label className="block text-sm font-medium text-gray-700">
                         Collection name
                         <input value={collectionName} onChange={(event) => setCollectionName(event.target.value)} maxLength={150} required placeholder="e.g. Inter-school tournament" className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-regx-orange" />
@@ -486,7 +512,14 @@ const StandaloneFixtures = () => {
                             {types.map((type) => <option key={type.slug} value={type.slug}>{type.name}</option>)}
                         </select>
                     </label>
-                    <button disabled={busy || types.length === 0} className="inline-flex items-center justify-center gap-2 rounded-lg bg-regx-orange px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                    <label className="block text-sm font-medium text-gray-700">
+                        Sport
+                        <select value={sport} onChange={(event) => setSport(event.target.value)} required disabled={sports.length === 0} className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-regx-orange">
+                            {sports.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                        {sports.length === 0 && <span className="mt-1 block text-xs text-rose-600">No active sports are available. Add a sport before creating a fixture.</span>}
+                    </label>
+                    <button disabled={busy || types.length === 0 || sports.length === 0} className="inline-flex items-center justify-center gap-2 rounded-lg bg-regx-orange px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create collection
                     </button>
                 </form>
@@ -501,7 +534,7 @@ const StandaloneFixtures = () => {
                                 <article key={item.id} className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 hover:border-regx-orange/50">
                                     <Link to={`${base}/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1">
                                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-orange-50 text-regx-orange"><Swords className="h-5 w-5" /></span>
-                                        <span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{item.name}</strong><span className="text-xs text-gray-500">{item.fixtureTypeName}</span></span>
+                                        <span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{item.name}</strong><span className="text-xs text-gray-500">{item.fixtureTypeName}{item.sport ? ` · ${item.sport}` : ''}</span></span>
                                         <ArrowRight className="h-4 w-4 shrink-0 text-gray-400" />
                                     </Link>
                                     <button
@@ -545,6 +578,7 @@ const StandaloneFixtures = () => {
                             <h1 className="text-lg font-bold text-gray-900 sm:text-xl">{draw?.fixture?.name ?? 'Fixture draw'}</h1>
                             <div className="mt-2 flex flex-wrap gap-2 text-xs">
                                 <span className="rounded-md bg-orange-50 px-2 py-1 font-medium text-regx-orange">{collection.fixtureTypeName}</span>
+                                {collection.sport && <span className="rounded-md bg-blue-50 px-2 py-1 font-medium text-blue-700">{collection.sport}</span>}
                                 {locked && <span className="rounded-md bg-yellow-100 px-2 py-1 font-medium text-yellow-800">Completed</span>}
                                 <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 text-gray-700"><Users className="h-3.5 w-3.5" />{drawPlayers.length} players</span>
                                 {matches.length > 0 && <span className="rounded-md bg-gray-100 px-2 py-1 text-gray-700">{played} / {matches.length} matches decided</span>}
@@ -621,7 +655,7 @@ const StandaloneFixtures = () => {
                 <header className="flex flex-wrap items-start gap-3">
                     <Link to={base} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Back"><ArrowLeft className="h-5 w-5" /></Link>
                     <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">Standalone fixture collection · {collection.fixtureTypeName}</p>
+                        <p className="text-xs text-gray-500">Standalone fixture collection · {collection.fixtureTypeName}{collection.sport ? ` · ${collection.sport}` : ''}</p>
                         <h1 className="text-xl font-bold text-gray-900">{collection.name}</h1>
                     </div>
                 </header>

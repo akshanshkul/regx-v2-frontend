@@ -205,15 +205,22 @@ const Reports = () => {
             const settled = ['excel', 'weighin'].includes(kind)
                 ? await api.get(`/forms/${selectedFormId}/submissions/export`, { params: { settled: 1 } })
                 : null;
+            const reportResponse = kind === 'pdf'
+                ? await api.get(`/forms/${selectedFormId}/report`)
+                : null;
 
-            if (kind === 'excel' && settled && (settled.data ?? []).length === 0) {
-                toast.error('No registration with a settled fee to export.');
+            const exportRows = settled?.data ?? submissions;
+            if (exportRows.length === 0) {
+                toast.error(settled ? 'No registration with a settled fee to export.' : 'Nothing to export for this form.');
                 return;
             }
 
+            const requestId = globalThis.crypto?.randomUUID?.()
+                ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            await api.post(`/forms/${selectedFormId}/submissions/export/charge`, { requestId });
+
             if (kind === 'excel') await exportExcel(settled.sheet, selectedForm.name);
             if (kind === 'pdf') {
-                const reportResponse = await api.get(`/forms/${selectedFormId}/report`);
                 await exportEventReportPdf(reportResponse.data);
             }
             if (kind === 'print') {
