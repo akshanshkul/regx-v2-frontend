@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    X, ArrowLeft, Check, Loader2, Sparkles, Users, User, Database, ChevronRight,
+    X, ArrowLeft, Check, Loader2, Sparkles, Users, User, Database, ChevronRight, Dumbbell,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -21,6 +21,7 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
     const [templates, setTemplates] = useState(null);
     const [chosen, setChosen] = useState(null);
     const [config, setConfig] = useState(null);
+    const [templateKind, setTemplateKind] = useState(null);
 
     const [name, setName] = useState('');
     const [fields, setFields] = useState({});
@@ -143,7 +144,13 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                         <h2 className="text-lg font-bold text-gray-900 truncate">
                             {chosen
                                 ? chosen.name
-                                : source === 'existing' ? 'Copy an existing form' : 'Start from a template'}
+                                : source === 'existing'
+                                    ? 'Copy an existing form'
+                                    : templateKind === 'sport'
+                                        ? 'Sports form templates'
+                                        : templateKind === 'normal'
+                                            ? 'Normal form templates'
+                                            : 'Start from a template'}
                         </h2>
                         <p className="text-sm text-gray-500 truncate">
                             {chosen
@@ -165,6 +172,12 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto p-5">
+                    {!chosen && source === 'template' && templates === null && (
+                        <div className="flex items-center justify-center py-16 text-gray-400">
+                            <Loader2 className="w-6 h-6 animate-spin" />
+                        </div>
+                    )}
+
                     {!chosen && (
                         <div role="tablist" aria-label="Where to start" className="inline-flex p-1 mb-5 rounded-xl bg-gray-100">
                             {[
@@ -176,7 +189,10 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                                     type="button"
                                     role="tab"
                                     aria-selected={source === key}
-                                    onClick={() => setSource(key)}
+                                    onClick={() => {
+                                        setSource(key);
+                                        setTemplateKind(null);
+                                    }}
                                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                                         source === key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
                                     }`}
@@ -187,7 +203,25 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                         </div>
                     )}
 
-                    {!chosen && source === 'template' && <Catalogue templates={templates} onChoose={choose} />}
+                    {!chosen && source === 'template' && templates !== null && !templateKind && (
+                        <TemplateTypePicker templates={templates} onChoose={setTemplateKind} />
+                    )}
+
+                    {!chosen && source === 'template' && templateKind && (
+                        <div className="space-y-4">
+                            <button
+                                type="button"
+                                onClick={() => setTemplateKind(null)}
+                                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900"
+                            >
+                                <ArrowLeft className="w-4 h-4" /> Choose another form type
+                            </button>
+                            <Catalogue
+                                templates={(templates ?? []).filter((template) => template.category === templateKind)}
+                                onChoose={choose}
+                            />
+                        </div>
+                    )}
 
                     {!chosen && source === 'existing' && (
                         <ExistingForms
@@ -216,6 +250,16 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                                 />
                             </div>
 
+                            {config.scoringProfile && (
+                                <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+                                    <p className="text-sm font-semibold text-orange-900">Individual scoring will be enabled</p>
+                                    <p className="mt-1 text-xs text-orange-800">
+                                        After creation, the registrations page will show Start Scoring instead of Create fixtures.
+                                        Confirm the starter divisions and competition rules before publishing.
+                                    </p>
+                                </div>
+                            )}
+
                             {/* Fields */}
                             {Object.entries(groups).map(([group, groupFields]) => (
                                 <div key={group}>
@@ -242,7 +286,8 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                                     <label className="flex items-start gap-3 cursor-pointer">
                                         <input
                                             type="checkbox"
-                                            checked={importData}
+                                            checked={Boolean(config.data.required || importData)}
+                                            disabled={Boolean(config.data.required)}
                                             onChange={(e) => setImportData(e.target.checked)}
                                             className="mt-0.5 w-4 h-4 rounded accent-regx-orange"
                                         />
@@ -260,7 +305,13 @@ const TemplatePicker = ({ eventId, onClose, onCreated }) => {
                                         </div>
                                     </label>
 
-                                    {!importData && (
+                                    {config.data.required && (
+                                        <p className="text-xs text-gray-500 mt-3">
+                                            These starter divisions are required by the scoring form and can be edited in the builder.
+                                        </p>
+                                    )}
+
+                                    {!config.data.required && !importData && (
                                         <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
                                             Without the categories the form is created as a draft — you will need to add
                                             them in the builder before it can be published.
@@ -478,17 +529,58 @@ const ExistingForms = ({ eventId, onCreated }) => {
 
 const ICONS = { armwrestling: User, cricket: Users, data_collection: Database };
 
-const Catalogue = ({ templates, onChoose }) => {
-    if (templates === null) {
-        return (
-            <div className="flex items-center justify-center py-16 text-gray-400">
-                <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
-        );
-    }
+const TemplateTypePicker = ({ templates, onChoose }) => {
+    const sportsAvailable = templates.some((template) => template.category === 'sport');
+    const options = [
+        {
+            key: 'sport',
+            title: 'Sports',
+            description: 'Registration templates for individual and team sports, including scoring-based competitions.',
+            Icon: Dumbbell,
+            available: sportsAvailable,
+        },
+        {
+            key: 'normal',
+            title: 'Normal forms',
+            description: 'General forms such as applications, surveys, document collection and data collection.',
+            Icon: Database,
+            available: templates.some((template) => template.category === 'normal'),
+        },
+    ];
 
+    return (
+        <div className="space-y-3">
+            <p className="mb-4 text-sm text-gray-500">First choose what kind of form you are creating.</p>
+            {options.map(({ key, title, description, Icon, available }) => (
+                <button
+                    key={key}
+                    type="button"
+                    disabled={!available}
+                    onClick={() => onChoose(key)}
+                    className="group flex w-full items-center gap-4 rounded-xl border border-gray-200 p-4 text-left transition-colors hover:border-regx-orange hover:bg-orange-50/30 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-60"
+                >
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-400 group-hover:text-regx-orange">
+                        <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-gray-900">{title}</span>
+                        <span className="mt-1 block text-sm text-gray-500">{description}</span>
+                        {!available && (
+                            <span className="mt-1 block text-xs text-amber-700">
+                                Sports templates are available when creating a form in a Sports event.
+                            </span>
+                        )}
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-gray-300 group-hover:text-regx-orange" />
+                </button>
+            ))}
+        </div>
+    );
+};
+
+const Catalogue = ({ templates, onChoose }) => {
     if (templates.length === 0) {
-        return <p className="text-sm text-gray-500 py-8 text-center">No templates are available for this event.</p>;
+        return <p className="text-sm text-gray-500 py-8 text-center">No templates are available in this category.</p>;
     }
 
     return (

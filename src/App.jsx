@@ -64,6 +64,7 @@ const FixtureEngine = lazy(() => import('./dashboard/pages/fixtures/FixtureEngin
 const FixtureCategory = lazy(() => import('./dashboard/pages/fixtures/FixtureCategory'));
 const ScanStation = lazy(() => import('./dashboard/pages/fixtures/ScanStation'));
 const CustomFixtureResults = lazy(() => import('./dashboard/pages/fixtures/CustomFixtureResults'));
+const SportScoring = lazy(() => import('./dashboard/pages/fixtures/SportScoring'));
 const PublicFixtureScreen = lazy(() => import('./fixtures/PublicFixtureScreen'));
 const RefereeScreen = lazy(() => import('./fixtures/RefereeScreen'));
 const MyEventScreen = lazy(() => import('./fixtures/MyEventScreen'));
@@ -375,11 +376,15 @@ function AppRoutes() {
         <Route path="fixture/scan" element={<ScanStation />} />
         <Route path="fixture/custom-results" element={<CustomFixtureResults />} />
         <Route path="fixture/:category" element={<FixtureCategory />} />
+        <Route path="scoring" element={<SportScoring />} />
       </Route>
       <Route path="/events/:eventId/form/:formId/fixture" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
         <Route index element={<FixtureEngine />} />
         <Route path="scan" element={<ScanStation />} />
         <Route path=":category" element={<FixtureCategory />} />
+      </Route>
+      <Route path="/events/:eventId/forms/:formId/scoring" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
+        <Route index element={<SportScoring />} />
       </Route>
       <Route path="/events/:eventId/forms/:formId" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
         <Route index element={<FormBuilder />} />

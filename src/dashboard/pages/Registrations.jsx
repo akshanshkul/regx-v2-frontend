@@ -9,12 +9,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
     fetchFormsList,
     createForm,
+    attachFormToEvent,
     deleteForm,
     setFormStatus,
     selectFormsStatus,
     makeSelectFilteredForms,
 } from '../../store/slices/formsSlice';
-import { fetchEvents, selectEvents } from '../../store/slices/eventsSlice';
+import { fetchEvents, selectEvents, selectEventsStatus } from '../../store/slices/eventsSlice';
 import TemplatePicker from '../components/TemplatePicker';
 import DeletedForms from '../components/DeletedForms';
 import { encodeId } from '../../shared/utils/ids';
@@ -43,6 +44,7 @@ const Registrations = () => {
     const [creating, setCreating] = useState(false);
 
     const events = useSelector(selectEvents);
+    const eventsStatus = useSelector(selectEventsStatus);
 
     const selectFilteredForms = useMemo(makeSelectFilteredForms, []);
     const filteredForms = useSelector((state) => selectFilteredForms(state, searchQuery));
@@ -69,7 +71,18 @@ const Registrations = () => {
 
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [eventAssignment, setEventAssignment] = useState(null);
+    const [isAssigningEvent, setIsAssigningEvent] = useState(false);
 
+    const hasStandaloneForms = filteredForms.some((form) => !form.event_id);
+
+    useEffect(() => {
+        if (hasStandaloneForms && eventsStatus === 'idle') {
+            dispatch(fetchEvents())
+                .unwrap()
+                .catch((message) => toast.error(message || 'Failed to load events'));
+        }
+    }, [dispatch, eventsStatus, hasStandaloneForms]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -118,6 +131,27 @@ const Registrations = () => {
         toast.success('Form status updated locally.');
         setIsUpdatingStatus(false);
         setStatusModalOpen(false);
+    };
+
+    const handleAssignEvent = async (e) => {
+        e.stopPropagation();
+
+        if (!eventAssignment?.eventId) return;
+
+        setIsAssigningEvent(true);
+
+        try {
+            const form = await dispatch(attachFormToEvent({
+                formId: eventAssignment.formId,
+                eventId: eventAssignment.eventId,
+            })).unwrap();
+            toast.success(`Form added to ${form.event_name || 'event'}.`);
+            setEventAssignment(null);
+        } catch (message) {
+            toast.error(typeof message === 'string' ? message : 'Failed to add the form to that event.');
+        } finally {
+            setIsAssigningEvent(false);
+        }
     };
 
     /**
@@ -302,9 +336,76 @@ const Registrations = () => {
                                                 </span>
                                             </div>
                                         ) : (
-                                            <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md bg-gray-100 text-[9px] sm:text-[10px] md:text-xs font-medium text-gray-600">
-                                                Standalone
-                                            </span>
+                                            <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
+                                                {eventAssignment?.formId === form.id ? (
+                                                    eventsStatus === 'loading' ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs text-gray-500">Loading events…</span>
+                                                            <button type="button" onClick={() => setEventAssignment(null)} className="text-[10px] text-gray-500 hover:text-gray-800">Cancel</button>
+                                                        </div>
+                                                    ) : eventsStatus === 'failed' ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => dispatch(fetchEvents()).unwrap().catch((message) => toast.error(message || 'Failed to load events'))}
+                                                                className="text-xs font-medium text-regx-orange hover:underline"
+                                                            >
+                                                                Retry loading events
+                                                            </button>
+                                                            <button type="button" onClick={() => setEventAssignment(null)} className="text-[10px] text-gray-500 hover:text-gray-800">Cancel</button>
+                                                        </div>
+                                                    ) : events.length === 0 ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs text-gray-500">No events available</span>
+                                                            <button type="button" onClick={() => setEventAssignment(null)} className="text-[10px] text-gray-500 hover:text-gray-800">Cancel</button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex items-center gap-1">
+                                                            <select
+                                                                aria-label={`Choose event for ${form.name}`}
+                                                                value={eventAssignment.eventId}
+                                                                onChange={(e) => setEventAssignment({ ...eventAssignment, eventId: e.target.value })}
+                                                                className="min-w-0 max-w-[130px] rounded-md border border-gray-200 bg-white px-1.5 py-1 text-[10px] sm:text-xs"
+                                                                disabled={isAssigningEvent}
+                                                            >
+                                                                <option value="">Select event</option>
+                                                                {events.map((event) => (
+                                                                    <option key={event.id} value={event.id}>{event.name}</option>
+                                                                ))}
+                                                            </select>
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleAssignEvent}
+                                                                disabled={!eventAssignment.eventId || isAssigningEvent}
+                                                                className="rounded-md bg-regx-orange px-2 py-1 text-[10px] font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                                                            >
+                                                                {isAssigningEvent ? 'Saving…' : 'Add'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEventAssignment(null)}
+                                                                disabled={isAssigningEvent}
+                                                                className="px-1 py-1 text-[10px] text-gray-500 hover:text-gray-800"
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                        </div>
+                                                    )
+                                                ) : (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md bg-gray-100 text-[9px] sm:text-[10px] md:text-xs font-medium text-gray-600">
+                                                            Standalone
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEventAssignment({ formId: form.id, eventId: '' })}
+                                                            className="text-[10px] font-semibold text-regx-orange hover:underline sm:text-xs"
+                                                        >
+                                                            Add event
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
                                         )}
                                     </td>
 

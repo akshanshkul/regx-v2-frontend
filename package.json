@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:prod": "vite build --mode prod",
+    "build:test": "vite build --mode test",
     "lint": "oxlint",
     "preview": "vite preview"
   },

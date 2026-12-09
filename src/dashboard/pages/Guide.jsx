@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    BookOpen, Calendar, FileText, CreditCard, Share2, Users, ClipboardCheck, Scale, Swords, IdCard,
-    Megaphone, BarChart3, Shield, Rocket, Search, ChevronRight, Lightbulb, X,
+    BookOpen, Calendar, FileText, CreditCard, Share2, Users, ClipboardCheck, Scale, Swords, IdCard, Dumbbell,
+    BarChart3, Shield, Rocket, Search, ChevronRight, Lightbulb, X,
 } from 'lucide-react';
 
 /**
@@ -21,7 +21,7 @@ const SECTIONS = [
         link: { to: '/events/create', label: 'Create an event' },
         steps: [
             ['Create the event', 'Sidebar → Create Event. Give it a name, date, venue and the event type (choose a sport type for tournaments).'],
-            ['Create a form', 'Open the event → Forms → New form. Start from a template (for example Armwrestling or Cricket) or from a blank form.'],
+            ['Create a form', 'Open the event → Forms → New form. Choose Sports or Normal, then select a template. Individual-scoring sports include Powerlifting, Strengthlifting, Olympic Weightlifting, Athletics, Swimming, Archery, Strongman, Gymnastics, Shooting, Rowing and Cycling.'],
             ['Set the fee', 'In the form, open the Fees tab. Add a flat registration fee, or price categories. Turn on online payment if you want to collect through Razorpay.'],
             ['Publish', 'Click Publish at the top of the form. The form gets a public link such as /form/abc123.'],
             ['Share it', 'Next to the link, click QR to download a QR code with RegX in the middle. Print it or post it with the link.'],
@@ -48,7 +48,7 @@ const SECTIONS = [
         summary: 'Fields, sections, rules, fees, look and sharing.',
         link: { to: '/dashboard/forms', label: 'Forms' },
         steps: [
-            ['Choose a starting point', 'New form → pick a template or start blank. You can also create a form from one you already made.'],
+            ['Choose a starting point', 'New form → choose Sports or Normal, then pick a template. You can also create a form from one you already made. Individual-scoring templates require the matching Sports event subtype and enable scoring in RegX.'],
             ['Add fields', 'On the Fields tab, click a section header first (it says "New fields go here"), then click a field type to add it into that section.'],
             ['Reorder and edit', 'Drag a field by its handle to move it. Click a field to change its label, options, whether it is required, and more.'],
             ['Add rules', 'On the Rules tab, show or hide fields, pick a category or set a fee from the answers. For example Gender → Age → Weight gives the category and price.'],
@@ -134,9 +134,9 @@ const SECTIONS = [
         id: 'fixtures',
         icon: Swords,
         title: 'Fixtures and results',
-        summary: 'Draw brackets, record winners and run the tables.',
+        summary: 'Draw brackets and record winners for fixture-based sports.',
         steps: [
-            ['Open the fixture engine', 'On the registrations page of a sport form, click Create fixtures.'],
+            ['Open the fixture engine', 'On the registrations page of a fixture-based sport form, click Create fixtures. Scoring-profile sports show Start Scoring instead.'],
             ['Create independent fixtures', 'Tournament Operations → Fixtures lets you create a collection with the same fixture types, upload a player sheet with Name and optional Player ID columns, then create and score fixtures without using registration forms.'],
             ['Choose the fixture type', 'Pick the type (for example double elimination) and Save. It locks once a category is started.'],
             ['Start a category', 'Every category (such as "Female · Junior · 45 kg · Left") is a card. Start it to draw the bracket. Only people whose fee is paid or waived, and approved where needed, are drawn.'],
@@ -146,6 +146,22 @@ const SECTIONS = [
             ['Show it in the hall', 'Public screen gives a link for a big screen at the venue. It needs no login.'],
         ],
         tip: 'Redraw makes a new bracket from everyone registered now. It deletes the existing draw, so use it before any result is recorded.',
+    },
+    {
+        id: 'individual-scoring',
+        icon: Dumbbell,
+        title: 'Individual sport scoring',
+        summary: 'Configure and score sports where athletes perform attempts or individual measures.',
+        steps: [
+            ['Choose scoring mode', 'On a sport form’s registrations page, open Scoring setup and select Individual performance scoring. Forms stay on fixtures unless you explicitly opt them in.'],
+            ['Configure the profile', 'Choose a sport profile or a custom profile. Starter profiles include Olympic Weightlifting, Athletics track and field, Swimming, Archery, Strongman, Gymnastics, Shooting, Rowing and Cycling. Edit components, attempts, calculations and ranking to match the event rules.'],
+            ['Start a category', 'Open Start Scoring and start a registration category. RegX snapshots eligible athletes in the category so later registration edits do not rewrite competition entries.'],
+            ['Enter scores', 'Choose an athlete and skill, enter each attempt, then mark it successful or unsuccessful to save its value and status immediately. A record attempt unlocks when the profile’s success threshold is met; it can remain record-only or count toward the total.'],
+            ['Review and complete', 'Check category results and records, then complete the category. Reopen it for a correction; changes are retained in the scoring history.'],
+            ['Reset scoring when needed', 'Use Reset category on a category card to clear only that category, or Reset all category data in the header to clear all started/completed categories. Registrations stay untouched; reset snapshots are archived, and prior scoring activity remains available in Scoring activity history.'],
+            ['Export results', 'Use Excel, Export PDF sheet, or Print / PDF from the Results view. The PDF sheet includes the configured attempt columns, skill scores, total, and place.'],
+        ],
+        tip: 'Scoring is stored in RegX and does not use the fixture service. Existing fixture events remain on their current flow.',
     },
     {
         id: 'certificates',

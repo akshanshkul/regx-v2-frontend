@@ -6,7 +6,7 @@ import {
     Search, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
     Inbox, Users, User, SlidersHorizontal, ArrowUpDown,
     Printer, FileSpreadsheet, FileText, Loader2, ListOrdered, Scale, Swords, Filter,
-    Trash2, RotateCcw, AlertTriangle, Archive, Check, Ban, Undo2, Gavel, Pencil, Eye, Link2,
+    Trash2, RotateCcw, AlertTriangle, Archive, Check, Ban, Undo2, Gavel, Pencil, Eye, Link2, Dumbbell, Settings2,
 } from 'lucide-react';
 import {
     fetchSubmissions,
@@ -135,6 +135,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
     // The registration whose details are being edited, if any.
     const [editing, setEditing] = useState(null);
     const [showHidden, setShowHidden] = useState(false);
+    const [scoringMode, setScoringMode] = useState('fixture');
 
     // Filters the server discovered in this form's own answers, as
     // { 'entry:weight_category': '55' }. Empty until a page has loaded.
@@ -174,6 +175,27 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
     useEffect(() => {
         dispatch(fetchHiddenSubmissions({ formId }));
     }, [dispatch, formId]);
+
+    useEffect(() => {
+        if (!isSport) {
+            setScoringMode('fixture');
+            return undefined;
+        }
+
+        let live = true;
+        api.get(`/forms/${formId}/scoring`, { params: { modeOnly: 1 } })
+            .then((payload) => {
+                if (live) setScoringMode(payload.configuration?.mode === 'scoring' ? 'scoring' : 'fixture');
+            })
+            .catch(() => {
+                if (live) {
+                    setScoringMode('fixture');
+                    toast.error('Scoring mode could not be loaded. The existing fixture action is still available.');
+                }
+            });
+
+        return () => { live = false; };
+    }, [formId, isSport]);
 
     /** Re-reads the page and the hidden summary after something has moved. */
     const refresh = () => {
@@ -347,7 +369,15 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
      */
     const runExport = async (kind) => {
         // The fixture engine loads its own data; nothing to fetch here.
-        if (kind === 'fixtures') {
+        if (kind === 'fixtures' || kind === 'scoring' || kind === 'scoring-setup') {
+            const sport = encodeURIComponent(formContext?.event?.subtype ?? '');
+            const path = eventId
+                ? `/events/${encodeId(eventId)}/forms/${encodeId(formId)}/scoring`
+                : `/forms/${encodeId(formId)}/scoring`;
+            if (kind === 'scoring' || kind === 'scoring-setup') {
+                navigate(`${path}?sport=${sport}${kind === 'scoring-setup' ? '&setup=1' : ''}`);
+                return;
+            }
             navigate(
                 eventId
                     ? `/events/${encodeId(eventId)}/form/${encodeId(formId)}/fixture`
@@ -428,7 +458,8 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
             ? [
                 ['categories', 'Category list', ListOrdered, 'Every competitor grouped by category, as a spreadsheet'],
                 ['weighin', 'Weigh-in sheet', Scale, 'Printable sheet with blank columns for actual weight'],
-                ['fixtures', 'Create fixtures', Swords, 'Draw brackets from the competitors in each category'],
+                [scoringMode === 'scoring' ? 'scoring' : 'fixtures', scoringMode === 'scoring' ? 'Start Scoring' : 'Create fixtures', scoringMode === 'scoring' ? Dumbbell : Swords, scoringMode === 'scoring' ? 'Record individual athlete performance and calculate category results' : 'Draw brackets from the competitors in each category'],
+                ['scoring-setup', 'Scoring setup', Settings2, 'Choose fixture or individual scoring and configure the scoring profile'],
             ]
             : [];
 
@@ -935,6 +966,16 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
 
                                             <td className="px-4 py-3 font-mono text-xs text-gray-900">
                                                 {row.reference}
+                                                {row.billingLocked && (
+                                                    <span className="ml-2 inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
+                                                        <AlertTriangle className="h-3 w-3" />RP needed
+                                                    </span>
+                                                )}
+                                                {row.overdraftApplied && (
+                                                    <span className="ml-2 inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-rose-800">
+                                                        Overdraft applied
+                                                    </span>
+                                                )}
                                             </td>
 
                                             <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
@@ -978,7 +1019,10 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                             )}
 
                                             <td className="px-4 py-3">
-                                                <p className="text-sm text-gray-900">{row.participant ?? '—'}</p>
+                                                <p className="text-sm text-gray-900">{row.billingLocked ? 'Registration details hidden' : row.participant ?? '—'}</p>
+                                                {row.billingLocked && (
+                                                    <p className="text-[11px] text-amber-700">Recharge RP to unlock this registration.</p>
+                                                )}
                                                 {row.email && (
                                                     <p className="text-[11px] text-gray-400 truncate max-w-[180px]">
                                                         {row.email}
@@ -1007,7 +1051,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
 
                                             <td className="pr-3 py-3">
                                                 <div className="flex items-center gap-0.5">
-                                                    {review?.enabled && row.review_status !== 'approved' && (
+                                                    {review?.enabled && !row.billingLocked && row.review_status !== 'approved' && (
                                                         <button
                                                             type="button"
                                                             disabled={working}
@@ -1020,7 +1064,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                                         </button>
                                                     )}
 
-                                                    {review?.enabled && row.review_status !== 'rejected' && (
+                                                    {review?.enabled && !row.billingLocked && row.review_status !== 'rejected' && (
                                                         <button
                                                             type="button"
                                                             disabled={working}
@@ -1033,7 +1077,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                                         </button>
                                                     )}
 
-                                                    {review?.enabled && row.review_status && row.review_status !== 'pending' && (
+                                                    {review?.enabled && !row.billingLocked && row.review_status && row.review_status !== 'pending' && (
                                                         <button
                                                             type="button"
                                                             disabled={working}
@@ -1046,7 +1090,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                                         </button>
                                                     )}
 
-                                                    <button
+                                                    {!row.billingLocked && <button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); setEditing(row); }}
                                                         title={`Edit details of ${row.reference}`}
@@ -1054,8 +1098,8 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                                         className="p-1.5 rounded-lg text-gray-400 hover:text-regx-orange hover:bg-orange-50 transition-colors"
                                                     >
                                                         <Pencil className="w-4 h-4" />
-                                                    </button>
-                                                    <button
+                                                    </button>}
+                                                    {!row.billingLocked && <button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); printOne(row); }}
                                                         title={`Print ${row.reference}`}
@@ -1063,7 +1107,7 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                                         className="p-1.5 rounded-lg text-gray-400 hover:text-regx-orange hover:bg-orange-50 transition-colors"
                                                     >
                                                         <Printer className="w-4 h-4" />
-                                                    </button>
+                                                    </button>}
                                                     <button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); setConfirming({ kind: 'one', row }); }}
@@ -1080,7 +1124,12 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
                                         {isOpen && (
                                             <tr className="bg-gray-50/70">
                                                 <td colSpan={review?.enabled ? 10 : 9} className="px-4 py-4">
-                                                    <SubmissionDetail row={row} onPrint={() => printOne(row)} onEdit={() => setEditing(row)} />
+                                                    {row.billingLocked ? (
+                                                        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                                                            <div><p className="font-semibold">Registration details are locked</p><p className="mt-1">This registration is saved, but its RP charge is still pending. Recharge your wallet to collect the charge and view the submitted form data.</p></div>
+                                                        </div>
+                                                    ) : <SubmissionDetail row={row} onPrint={() => printOne(row)} onEdit={() => setEditing(row)} />}
                                                 </td>
                                             </tr>
                                         )}

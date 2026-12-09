@@ -44,7 +44,7 @@ const WalletOverview = () => {
 
     const wallet = data?.wallet || {};
     const cards = [
-        { label: 'Available RP', value: formatRp(wallet.availableBalance), icon: Coins, tone: 'text-regx-orange bg-orange-50' },
+        { label: 'Effective RP balance', value: formatRp(wallet.effectiveBalance ?? wallet.availableBalance), icon: Coins, tone: Number(wallet.effectiveBalance) < 0 ? 'text-rose-700 bg-rose-50' : 'text-regx-orange bg-orange-50' },
         ...(Number(wallet.overdraftBalance) > 0
             ? [{ label: 'Overdraft owed', value: formatRp(wallet.overdraftBalance), icon: TrendingDown, tone: 'text-rose-700 bg-rose-50' }]
             : []),

@@ -135,6 +135,28 @@ export const updateForm = createAsyncThunk(
     }
 );
 
+export const attachFormToEvent = createAsyncThunk(
+    'forms/attachToEvent',
+    async ({ formId, eventId }, { rejectWithValue, getState }) => {
+        try {
+            const response = await api.put(`/forms/${formId}`, { eventId });
+            const form = response.data;
+
+            if (!form?.id) {
+                return rejectWithValue('The updated form was not returned by the server.');
+            }
+
+            const event = getState().events.items.find(
+                (item) => String(item.id) === String(eventId)
+            );
+
+            return { ...form, event_name: event?.name || null };
+        } catch (error) {
+            return rejectWithValue(readError(error, 'Failed to add the form to that event'));
+        }
+    }
+);
+
 export const updatePublicDiscoverability = createAsyncThunk(
     'forms/updatePublicDiscoverability',
     async ({ formId, publicDiscoverable }, { rejectWithValue }) => {
@@ -622,6 +644,28 @@ const formsSlice = createSlice({
 
             .addCase(updateForm.fulfilled, (state, action) => {
                 state.current = { ...state.current, ...action.payload };
+            })
+            .addCase(attachFormToEvent.fulfilled, (state, action) => {
+                const form = action.payload;
+                const formId = String(form.id);
+
+                state.allForms = state.allForms.map((item) =>
+                    String(item.id) === formId ? { ...item, ...form } : item
+                );
+
+                Object.keys(state.byEvent).forEach((eventId) => {
+                    state.byEvent[eventId] = state.byEvent[eventId].filter(
+                        (item) => String(item.id) !== formId
+                    );
+                });
+                state.byEvent[form.event_id] = [
+                    form,
+                    ...(state.byEvent[form.event_id] || []),
+                ];
+
+                if (state.current && String(state.current.id) === formId) {
+                    state.current = { ...state.current, ...form };
+                }
             })
             .addCase(updatePublicDiscoverability.fulfilled, (state, action) => {
                 const form = action.payload;

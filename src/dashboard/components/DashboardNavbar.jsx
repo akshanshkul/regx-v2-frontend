@@ -27,10 +27,11 @@ const DashboardNavbar = ({ setIsOpen }) => {
 
         try {
             const response = await api.get('/wallet/balance');
-            if (!response?.success || !Number.isFinite(Number(response?.data?.availableBalance))) {
+            const effectiveBalance = response?.data?.effectiveBalance ?? response?.data?.availableBalance;
+            if (!response?.success || !Number.isFinite(Number(effectiveBalance))) {
                 throw new Error(response?.message || 'Wallet balance response was invalid.');
             }
-            setWalletBalance(Number(response.data.availableBalance));
+            setWalletBalance(Number(effectiveBalance));
         } catch (error) {
             console.warn('Could not load RP wallet balance:', error);
             setWalletBalance(null);
@@ -71,14 +72,18 @@ const DashboardNavbar = ({ setIsOpen }) => {
             <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 min-w-0">
                 <Link
                     to="/dashboard/wallet"
-                    className="inline-flex shrink-0 items-center gap-1 sm:gap-1 rounded-md sm:rounded-lg border border-orange-100 bg-orange-50 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-xs font-semibold text-regx-orange hover:bg-orange-100"
-                    title="RegX Paisa wallet balance"
+                    className={`inline-flex shrink-0 items-center gap-1 sm:gap-1 rounded-md sm:rounded-lg border px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-xs font-semibold ${
+                        walletBalance !== null && walletBalance < 0
+                            ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                            : 'border-orange-100 bg-orange-50 text-regx-orange hover:bg-orange-100'
+                    }`}
+                    title={walletBalance !== null && walletBalance < 0 ? 'RP overdraft applied; your effective wallet balance is negative' : 'RegX Paisa wallet balance'}
                 >
                     <Coins className="h-3.5 w-3.5 sm:h-2 sm:w-2" />
                     <span>
                         {walletBalance === null
                             ? 'RP Wallet'
-                            : `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(walletBalance)} RP`}
+                            : `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(walletBalance)} RP${walletBalance < 0 ? ' · overdraft' : ''}`}
                     </span>
                 </Link>
 
