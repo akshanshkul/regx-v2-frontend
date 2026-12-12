@@ -10,11 +10,12 @@ import { evaluate, pruneAnswers } from './ruleEngine';
  * Used by the public /form/:slug page and by the organiser's preview, so what
  * an organiser tests is literally the component a participant will use.
  */
-const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitting, onSubmit, onUpload, submitLabel, saveAnyStep = false }) => {
+const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitting, onSubmit, onUpload, submitLabel, saveAnyStep = false, lockedKeys = [] }) => {
     const [answers, setAnswers] = useState(initialAnswers);
     const [touchedSubmit, setTouchedSubmit] = useState(false);
     const [step, setStep] = useState(0);
 
+    const locked = useMemo(() => new Set(lockedKeys), [lockedKeys]);
     const state = useMemo(() => evaluate(schema, answers), [schema, answers]);
 
     const steps = useMemo(() => {
@@ -26,6 +27,7 @@ const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitt
     const isLastStep = step >= steps.length - 1;
 
     const handleChange = (key, value) => {
+        if (locked.has(key)) return;
         setAnswers((prev) => {
             const next = { ...prev, [key]: value };
             // Re-run so a stale downstream answer (e.g. a Weight Category that
@@ -127,7 +129,7 @@ const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitt
                 // to see the whole set rather than just their own value.
                 answers={state.values}
                 schema={schema}
-                disabled={state.disabled[field.key]}
+                disabled={state.disabled[field.key] || locked.has(field.key)}
                 required={state.required[field.key]}
                 error={showErrors ? errors[field.key] : undefined}
                 onChange={handleChange}

@@ -38,10 +38,11 @@ const loadTurnstile = () => {
     return turnstileScriptPromise;
 };
 
-const TurnstileWidget = forwardRef(({ action, onToken }, ref) => {
+const TurnstileWidget = forwardRef(({ action, onToken, onError }, ref) => {
     const containerRef = useRef(null);
     const widgetIdRef = useRef(null);
     const onTokenRef = useRef(onToken);
+    const onErrorRef = useRef(onError);
     const [widgetError, setWidgetError] = useState('');
     const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
     const error = siteKey
@@ -50,7 +51,8 @@ const TurnstileWidget = forwardRef(({ action, onToken }, ref) => {
 
     useEffect(() => {
         onTokenRef.current = onToken;
-    }, [onToken]);
+        onErrorRef.current = onError;
+    }, [onError, onToken]);
 
     useImperativeHandle(ref, () => ({
         reset() {
@@ -68,6 +70,8 @@ const TurnstileWidget = forwardRef(({ action, onToken }, ref) => {
         onTokenRef.current('');
 
         if (!siteKey) {
+            const message = 'Security verification is not configured. Please contact support.';
+            onErrorRef.current?.(message);
             return () => {
                 mounted = false;
             };
@@ -89,7 +93,9 @@ const TurnstileWidget = forwardRef(({ action, onToken }, ref) => {
                     },
                     'error-callback': () => {
                         onTokenRef.current('');
-                        setWidgetError('Security verification could not complete. Please try again.');
+                        const message = 'Security verification could not complete. Please try again.';
+                        setWidgetError(message);
+                        onErrorRef.current?.(message);
                     },
                 });
                 setWidgetError('');
@@ -98,7 +104,9 @@ const TurnstileWidget = forwardRef(({ action, onToken }, ref) => {
             .catch(() => {
                 if (!mounted) return;
                 onTokenRef.current('');
-                setWidgetError('Security verification could not load. Refresh the page and try again.');
+                const message = 'Security verification could not load. Refresh the page and try again.';
+                setWidgetError(message);
+                onErrorRef.current?.(message);
             });
 
         return () => {

@@ -32,7 +32,7 @@ export const receiptState = (receipt = {}, payment = {}) => {
             ? 'Registration confirmed'
             : inFlight
               ? 'Registration received'
-              : 'Almost done — payment required',
+              : 'Registration Done - Payment Verification is pending from organizer',
 
         // The organiser's own wording usually says the entry is confirmed, so
         // it is held back until that is true.

@@ -1,5 +1,5 @@
 // RegX Service Worker for PWA
-const CACHE_NAME = 'regx-pwa-v2';
+const CACHE_NAME = 'regx-pwa-v3';
 
 // Assets to precache on install
 const PRECACHE_ASSETS = [
@@ -41,6 +41,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+
+  // Never cache Vite's live modules while developing on localhost.
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    return;
+  }
 
   // 1. Only handle GET requests
   if (request.method !== 'GET') {

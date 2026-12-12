@@ -18,10 +18,21 @@ const toFormData = ({ fields, logoFile, bannerFile }) => {
     return body;
 };
 
+const errorText = (value) => {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.map(errorText).filter(Boolean).join(', ');
+    if (value && typeof value === 'object') {
+        return errorText(value.message ?? value.error ?? value.name);
+    }
+
+    return '';
+};
+
 const readError = (error, fallback) => {
-    const messages = error?.response?.data?.messages;
-    if (messages) return Object.values(messages).join(', ');
-    return error?.response?.data?.message || fallback;
+    const messages = errorText(error?.response?.data?.messages);
+    if (messages) return messages;
+
+    return errorText(error?.response?.data?.message) || fallback;
 };
 
 export const fetchEvents = createAsyncThunk(

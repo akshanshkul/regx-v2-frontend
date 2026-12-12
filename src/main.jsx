@@ -7,8 +7,29 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Provider } from 'react-redux';
 import store from './store';
 
-// Register PWA service worker
-if ('serviceWorker' in navigator && (import.meta.env.PROD || window.location.hostname === 'localhost')) {
+// Keep the PWA cache out of Vite development, where stale module responses can
+// break HMR and module exports. Remove registrations left by earlier dev runs.
+if ('serviceWorker' in navigator && import.meta.env.DEV) {
+  navigator.serviceWorker.getRegistrations()
+    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+    .catch((err) => {
+      console.warn('Development service worker cleanup failed:', err);
+    });
+
+  if ('caches' in window) {
+    caches.keys()
+      .then((cacheNames) => Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('regx-pwa-'))
+          .map((name) => caches.delete(name))
+      ))
+      .catch((err) => {
+        console.warn('Development PWA cache cleanup failed:', err);
+      });
+  }
+}
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
       console.warn('PWA service worker registration failed:', err);

@@ -57,6 +57,7 @@ import {
     HeartPulse,
     Palette,
     ImagePlus,
+    ShieldCheck,
 } from "lucide-react";
 import {
     fetchForm, saveStructure, publishForm, setSchema, clearCurrent, updateForm,
@@ -70,6 +71,7 @@ import FieldSettings from '../components/FieldSettings';
 import PricingSettings from '../components/PricingSettings';
 import SeoSettings from '../components/SeoSettings';
 import ThemeSettings from '../components/ThemeSettings';
+import AdvancedValidationSettings from '../components/AdvancedValidationSettings';
 import ReceiptEmailSettings from '../components/ReceiptEmailSettings';
 import FormDetails from '../components/FormDetails';
 import RuleBuilder from '../components/RuleBuilder';
@@ -573,6 +575,7 @@ const FormBuilder = () => {
         ['pricing', 'Fees', IndianRupee],
         ['theme', 'Theme', Palette],
         ['email', 'Email', Mail],
+        ['verification', 'Advanced validation', ShieldCheck],
         ['seo', 'Sharing', Globe],
         ['preview', 'Preview', Eye],
         ['submissions', `Submissions (${submissionCount})`, Inbox],
@@ -1098,6 +1101,10 @@ const FormBuilder = () => {
                         }
                     }}
                 />
+            )}
+
+            {tab === 'verification' && (
+                <AdvancedValidationSettings formId={formId} schema={schema} />
             )}
 
             {tab === 'theme' && (

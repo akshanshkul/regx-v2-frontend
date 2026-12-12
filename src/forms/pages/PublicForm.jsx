@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import FormHead from '../../shared/forms/FormHead';
 import axios from 'axios';
 import {
-    CheckCircle2, CalendarDays, MapPin, Lock, Loader2, AlertTriangle, CreditCard, Clock,
+    CheckCircle2, CalendarDays, MapPin, Lock, Loader2, AlertTriangle, CreditCard, Clock, ShieldCheck,
 } from 'lucide-react';
 import DynamicForm from '../../shared/forms/DynamicForm';
 import Skeleton from '../../shared/components/Skeleton';
@@ -183,6 +183,10 @@ const PublicForm = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [serverErrors, setServerErrors] = useState({});
     const [receipt, setReceipt] = useState(null);
+    const [verificationKey, setVerificationKey] = useState('');
+    const [verificationError, setVerificationError] = useState('');
+    const [isVerifying, setIsVerifying] = useState(false);
+    const [verification, setVerification] = useState(null);
 
     // Where the payment stands, as the page understands it. The server is the
     // authority; this only decides what is on screen.
@@ -279,6 +283,9 @@ const PublicForm = () => {
 
         body.append('field', field.key);
         body.append('file', file);
+        if (verification?.formSlug === slug && verification.token) {
+            body.append('verificationToken', verification.token);
+        }
 
         try {
             const response = await publicApi.post(`/form/${slug}/upload`, body);
@@ -296,12 +303,38 @@ const PublicForm = () => {
         }
     };
 
+    const handleVerify = async (event) => {
+        event.preventDefault();
+        setIsVerifying(true);
+        setVerificationError('');
+
+        try {
+            const response = await publicApi.post(`/form/${slug}/verify`, { key: verificationKey });
+            setVerification({ ...response.data.data, formSlug: slug });
+            setVerificationKey('');
+            setServerErrors({});
+        } catch (error) {
+            const messages = error.response?.data?.messages;
+            setVerificationError(
+                messages?.key || messages?._form || error.response?.data?.message
+                    || 'We could not verify that key. Please check it and try again.'
+            );
+        } finally {
+            setIsVerifying(false);
+        }
+    };
+
     const handleSubmit = async (answers) => {
         setIsSubmitting(true);
         setServerErrors({});
 
         try {
-            const response = await publicApi.post(`/form/${slug}/submit`, { answers });
+            const response = await publicApi.post(`/form/${slug}/submit`, {
+                answers,
+                ...(verification?.formSlug === slug && verification.token
+                    ? { verificationToken: verification.token }
+                    : {}),
+            });
             const data = response.data.data;
 
             // The registration is saved at this point whatever happens next, so
@@ -323,6 +356,10 @@ const PublicForm = () => {
             }
         } catch (error) {
             const messages = error.response?.data?.messages;
+            if (error.response?.status === 403 && data?.form?.slug === slug && data?.verification?.required) {
+                setVerification(null);
+                setVerificationError(messages?._form || 'Your verification expired. Please verify your key again.');
+            }
             setServerErrors(
                 messages && typeof messages === 'object'
                     ? messages
@@ -514,7 +551,18 @@ const PublicForm = () => {
         );
     }
 
+    if (!data || data.form?.slug !== slug) {
+        return (
+            <Shell theme={theme} custom={custom}>
+                <div className="rf-panel bg-white p-8 rounded-2xl border border-gray-200 text-center text-sm text-gray-500">
+                    Loading registration form…
+                </div>
+            </Shell>
+        );
+    }
+
     const { form, event, schema, acceptance } = data;
+    const activeVerification = verification?.formSlug === slug ? verification : null;
 
     if (receipt) {
         const { settled, inFlight, heading, message } = receiptState(receipt, payment);
@@ -645,14 +693,58 @@ const PublicForm = () => {
             </header>
 
             {acceptance.open ? (
-                <DynamicForm
-                    schema={schema}
-                    serverErrors={serverErrors}
-                    isSubmitting={isSubmitting}
-                    onSubmit={handleSubmit}
-                    onUpload={handleUpload}
-                    submitLabel={wording?.submitLabel || undefined}
-                />
+                data?.verification?.required && !activeVerification ? (
+                    <form
+                        onSubmit={handleVerify}
+                        className="rf-panel max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm space-y-4"
+                    >
+                        <div className="flex items-start gap-3">
+                            <ShieldCheck className="w-6 h-6 text-regx-orange shrink-0" />
+                            <div>
+                                <h2 className="rf-panel-title font-bold text-gray-900">Verify before registering</h2>
+                                <p className="text-sm text-gray-500 mt-1">
+                                    Enter your {data.verification.keyLabel || 'verification key'} to unlock this form.
+                                </p>
+                            </div>
+                        </div>
+                        <label className="block">
+                            <span className="block text-sm font-medium text-gray-700 mb-1">
+                                {data.verification.keyLabel || 'Verification key'}
+                            </span>
+                            <input
+                                type="text"
+                                value={verificationKey}
+                                onChange={(event) => setVerificationKey(event.target.value)}
+                                autoComplete="off"
+                                maxLength={256}
+                                required
+                                className="rf-input w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
+                            />
+                        </label>
+                        {verificationError && (
+                            <p role="alert" className="text-sm text-red-700">{verificationError}</p>
+                        )}
+                        <button
+                            type="submit"
+                            disabled={isVerifying || !verificationKey.trim()}
+                            className="w-full px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-regx-orange hover:bg-orange-600 disabled:opacity-50"
+                        >
+                            {isVerifying ? 'Checking…' : 'Verify and continue'}
+                        </button>
+                    </form>
+                ) : (
+                    <DynamicForm
+                        key={activeVerification?.token || 'public-form'}
+                        schema={schema}
+                        initialAnswers={activeVerification?.answers || {}}
+                        lockedKeys={activeVerification?.lockedFields || []}
+                        serverErrors={serverErrors}
+                        isSubmitting={isSubmitting}
+                        onSubmit={handleSubmit}
+                        onUpload={handleUpload}
+                        submitLabel={wording?.submitLabel || undefined}
+                    />
+                )
             ) : (
                 <div className="rf-panel bg-white p-10 rounded-2xl border border-gray-200 text-center">
                     <Lock className="w-10 h-10 text-gray-300 mx-auto mb-3" />

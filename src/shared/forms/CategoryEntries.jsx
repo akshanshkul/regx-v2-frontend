@@ -12,7 +12,15 @@ const cell =
  * weight classes in that row, while row 2 can be a Senior entry with its own
  * list. Pricing is shown live, including which rows are discounted repeats.
  */
-const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }) => {
+const CategoryEntries = ({
+    field,
+    schema,
+    answers = {},
+    value,
+    onChange,
+    error,
+    preserveInvalidEntries = false,
+}) => {
     const config = field.config || {};
     const columns = config.columns || [];
     const rows = Array.isArray(value) ? value : [];
@@ -80,7 +88,7 @@ const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }
     const outsideKey = outsideParents.map((key) => answers[key] ?? '').join('|');
 
     useEffect(() => {
-        if (outsideParents.length === 0 || rows.length === 0) return;
+        if (preserveInvalidEntries || outsideParents.length === 0 || rows.length === 0) return;
 
         const cleaned = rows.map((row) => {
             const next = { ...row };
@@ -110,7 +118,7 @@ const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }
         // Runs when a parent outside the grid changes; the rows themselves are
         // handled by updateCell.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [outsideKey]);
+    }, [outsideKey, preserveInvalidEntries]);
 
     const pricing = priceEntries(schema, { [field.key]: rows });
 
@@ -142,6 +150,16 @@ const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }
                                     {columns.map((column) => {
                                         const type = column.type ?? 'select';
                                         const blockedByParent = column.dependsOn && !row[column.dependsOn];
+                                        const options = cellOptions(column, row);
+                                        const currentValue = row[column.key];
+                                        const currentAvailable = options.some((option) => (
+                                            String(option.value) === String(currentValue)
+                                        ));
+                                        const currentOption = currentValue && !currentAvailable
+                                            ? fieldsByKey[column.optionsFrom]?.options?.find((option) => (
+                                                String(option.value) === String(currentValue)
+                                            ))
+                                            : null;
 
                                         return (
                                             <div key={column.key}>
@@ -159,7 +177,12 @@ const CategoryEntries = ({ field, schema, answers = {}, value, onChange, error }
                                                         <option value="">
                                                             {blockedByParent ? 'Pick the previous first' : 'Select…'}
                                                         </option>
-                                                        {cellOptions(column, row).map((option) => (
+                                                    {currentValue && !currentAvailable && (
+                                                        <option value={currentValue}>
+                                                            {currentOption?.label ?? currentValue}
+                                                        </option>
+                                                    )}
+                                                    {options.map((option) => (
                                                             <option key={option.value} value={option.value}>
                                                                 {option.label}
                                                             </option>
