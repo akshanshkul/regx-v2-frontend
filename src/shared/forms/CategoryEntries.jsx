@@ -160,6 +160,9 @@ const CategoryEntries = ({
                                                 String(option.value) === String(currentValue)
                                             ))
                                             : null;
+                                        const legacyOptionLabel = currentValue
+                                            ? schema.legacyOptionLabels?.[column.optionsFrom]?.[String(currentValue)]
+                                            : null;
 
                                         return (
                                             <div key={column.key}>
@@ -179,7 +182,7 @@ const CategoryEntries = ({
                                                         </option>
                                                     {currentValue && !currentAvailable && (
                                                         <option value={currentValue}>
-                                                            {currentOption?.label ?? currentValue}
+                                                            {currentOption?.label ?? legacyOptionLabel ?? 'Previously selected option'}
                                                         </option>
                                                     )}
                                                     {options.map((option) => (

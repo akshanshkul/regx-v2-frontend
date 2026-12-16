@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { ArrowLeft, ExternalLink, Settings2, Inbox, FileSpreadsheet } from 'lucide-react';
 import SubmissionsTable from '../components/SubmissionsTable';
@@ -37,7 +37,8 @@ const FormSubmissionsData = () => {
 
     const eventId = eventIdFromPath ?? event?.id;
 
-    const [importing, setImporting] = useState(false);
+    const location = useLocation();
+    const [importing, setImporting] = useState(location.state?.importRegistrations === true);
     // Changing it remounts the table, so imported registrations show at once.
     const [importedAt, setImportedAt] = useState(0);
 
@@ -135,7 +136,7 @@ const FormSubmissionsData = () => {
 
             <SubmissionsTable key={importedAt} formId={formId} eventId={eventId} isSport={event?.isSport ?? false} />
 
-            {importing && (
+            {importing && form?.status === 'published' && (
                 <ImportRegistrations formId={formId} onClose={() => setImporting(false)} onImported={() => setImportedAt(Date.now())} />
             )}
         </div>

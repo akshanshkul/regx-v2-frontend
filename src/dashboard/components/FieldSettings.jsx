@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, Trash2, Eye, EyeOff, IndianRupee, ImagePlus, Loader2 } from 'lucide-react';
 import LocationOptionsSettings from './LocationOptionsSettings';
+import { duplicateOptionValueIndexes, optionValueHasWhitespace } from '../utils/optionValues';
 
 const input =
     'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -151,6 +152,10 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
     );
 
     const options = field.options || [];
+    const duplicateOptionIndexes = duplicateOptionValueIndexes(options);
+    const whitespaceOptionIndexes = new Set(
+        options.flatMap((option, index) => optionValueHasWhitespace(option?.value) ? [index] : [])
+    );
 
     const setOption = (index, patch) =>
         set({ options: options.map((o, i) => (i === index ? { ...o, ...patch } : o)) });
@@ -557,11 +562,22 @@ const FieldSettings = ({ field, schema, onChange, onDelete, onUploadImage }) => 
                                                     onChange={(e) => setOption(index, { label: e.target.value })}
                                                 />
                                                 <input
-                                                    className={`${input} py-1.5 font-mono text-xs`}
+                                                    className={`${input} py-1.5 font-mono text-xs ${duplicateOptionIndexes.has(index) || whitespaceOptionIndexes.has(index) ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''}`}
                                                     placeholder="value"
                                                     value={option.value || ''}
+                                                    aria-invalid={duplicateOptionIndexes.has(index) || whitespaceOptionIndexes.has(index)}
                                                     onChange={(e) => setOption(index, { value: e.target.value })}
                                                 />
+                                                {duplicateOptionIndexes.has(index) && (
+                                                    <p className="col-span-2 -mt-1 text-[11px] text-red-600">
+                                                        This value is already used in this field. Option values must be unique.
+                                                    </p>
+                                                )}
+                                                {whitespaceOptionIndexes.has(index) && (
+                                                    <p className="col-span-2 -mt-1 text-[11px] text-red-600">
+                                                        Spaces are not allowed in option values. Use an underscore instead.
+                                                    </p>
+                                                )}
 
                                                 {isDependent && (
                                                     <select

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    Flag, History, LayoutGrid, Loader2, Lock, Play, QrCode, RotateCcw, Shuffle, Trash2, Trophy, Undo2, UserRound, X,
+    Flag, History, LayoutGrid, Loader2, Lock, LockOpen, Play, QrCode, RotateCcw, Shuffle, Trash2, Trophy, Undo2, UserRound, X,
 } from 'lucide-react';
 import api from '../../../services/api';
 import { messageOf } from './fixtureData';
@@ -11,6 +11,7 @@ const ICONS = {
     redrawn: Shuffle,
     reset: Trash2,
     completed: Lock,
+    unlocked: LockOpen,
     winner: Trophy,
     cleared: Undo2,
     fouls: Flag,
@@ -23,6 +24,7 @@ const TONES = {
     reset: 'bg-red-50 text-red-700',
     redrawn: 'bg-amber-50 text-amber-700',
     fouls: 'bg-red-50 text-red-700',
+    unlocked: 'bg-blue-50 text-blue-700',
     completed: 'bg-yellow-50 text-yellow-700',
 };
 

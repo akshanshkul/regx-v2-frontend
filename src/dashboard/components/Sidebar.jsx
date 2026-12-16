@@ -7,7 +7,6 @@ import {
     Calendar,
     PlusCircle,
     UserPlus,
-    Users,
     CreditCard,
     IdCard,
     BarChart3,
@@ -18,6 +17,8 @@ import {
     Download,
     FileText,
     BookOpen,
+    Handshake,
+    AppWindow,
     LogOut
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
@@ -44,6 +45,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { path: '/dashboard/notifications', name: 'Notifications', icon: <Bell className="w-5 h-5" />, badge: unread > 0 ? (unread > 99 ? '99+' : unread) : null },
         { path: '/dashboard/team-permissions', name: 'Team & Permissions', icon: <Shield className="w-5 h-5" /> },
         { path: '/dashboard/guide', name: 'Guide', icon: <BookOpen className="w-5 h-5" /> },
+        { path: '/dashboard/sponsorships', name: 'Explore Sponsorships', icon: <Handshake className="size-5 shrink-0" />, comingSoon: true },
+        { path: '/dashboard/custom-sports-apps', name: 'Custom Sports Apps', icon: <AppWindow className="size-5 shrink-0" /> },
         { path: '/dashboard/teamkits', name: 'Team Kits', icon: <Trophy className="w-5 h-5" />, comingSoon: true },
         { path: '/dashboard/settings', name: 'Profile & Settings', icon: <Settings className="w-5 h-5" /> },
 

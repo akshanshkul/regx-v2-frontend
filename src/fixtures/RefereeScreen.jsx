@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Flag, Loader2, Minus, Plus, RefreshCw, SkipForward, Trophy, WifiOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -26,23 +26,40 @@ const RefereeScreen = () => {
     const [busy, setBusy] = useState(null);
     const [picked, setPicked] = useState(null); // player awaiting confirmation
 
+    const polling = useRef(null);
+    const cancelPoll = () => {
+        polling.current?.abort();
+        polling.current = null;
+    };
     const load = useCallback(() => {
         if (!table) {
             setState({ loading: false, error: null, data: null });
             return;
         }
 
-        api.get(`/public/referee/${token}`, { params: { table } })
-            .then((data) => setState({ loading: false, error: null, data }))
-            .catch((error) => setState((s) => ({ ...s, loading: false, error: messageOf(error, 'Could not reach the server') })));
-    }, [token, table]);
+        if (polling.current || busy) return;
+        const request = new AbortController();
+        polling.current = request;
+        api.get(`/public/referee/${token}`, { params: { table }, signal: request.signal, timeout: 20000 })
+            .then(data => {
+                if (!request.signal.aborted) setState({ loading: false, error: null, data });
+            })
+            .catch(error => {
+                if (!request.signal.aborted) setState(s => ({
+                    ...s, loading: false, error: messageOf(error, 'Could not reach the server'),
+                }));
+            })
+            .finally(() => {
+                if (polling.current === request) polling.current = null;
+            });
+    }, [token, table, busy]);
 
     useRefreshShortcut(load);
 
     useEffect(() => {
         load();
         const timer = setInterval(load, REFRESH_SECONDS * 1000);
-        return () => clearInterval(timer);
+        return () => { clearInterval(timer); cancelPoll(); };
     }, [load]);
 
     useEffect(() => {
@@ -60,6 +77,7 @@ const RefereeScreen = () => {
     const apply = (payload) => setState({ loading: false, error: null, data: payload });
 
     const recordWinner = async (player) => {
+        cancelPoll();
         setBusy(`win-${player.id}`);
 
         try {
@@ -70,7 +88,6 @@ const RefereeScreen = () => {
             toast.success(`${player.name} wins`);
         } catch (error) {
             toast.error(messageOf(error, 'Could not save the result'));
-            load();
         } finally {
             setBusy(null);
             setPicked(null);
@@ -78,6 +95,7 @@ const RefereeScreen = () => {
     };
 
     const changeFouls = async (player, opponent, fouls) => {
+        cancelPoll();
         setBusy(`foul-${player.id}`);
 
         try {
@@ -96,7 +114,6 @@ const RefereeScreen = () => {
             apply(payload);
         } catch (error) {
             toast.error(messageOf(error, 'Could not save the fouls'));
-            load();
         } finally {
             setBusy(null);
         }
@@ -145,6 +162,7 @@ const RefereeScreen = () => {
 
     return (
         <Shell title={`Table ${table}`} subtitle={data?.event?.name || data?.form?.name} onRefresh={load} offline={Boolean(state.error)}>
+            {state.error && <p role="status" className="p-3 text-center text-amber-300">Reconnecting... Scoring paused.</p>}
             {match ? (
                 <div className="p-4 space-y-4">
                     <div className="text-center">
@@ -176,7 +194,7 @@ const RefereeScreen = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => changeFouls(player, opponent, player.fouls - 1)}
-                                                disabled={busy !== null || player.fouls === 0}
+                                                disabled={Boolean(state.error) || busy !== null || player.fouls === 0}
                                                 className="w-12 h-12 rounded-xl bg-white/10 text-white grid place-items-center disabled:opacity-30"
                                                 aria-label={`One foul fewer for ${player.name}`}
                                             >
@@ -188,7 +206,7 @@ const RefereeScreen = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => changeFouls(player, opponent, player.fouls + 1)}
-                                                disabled={busy !== null || player.fouls >= 20}
+                                                disabled={Boolean(state.error) || busy !== null || player.fouls >= 20}
                                                 className="w-12 h-12 rounded-xl bg-red-600 text-white grid place-items-center disabled:opacity-30"
                                                 aria-label={`One more foul for ${player.name}`}
                                             >
@@ -200,13 +218,13 @@ const RefereeScreen = () => {
 
                                 {picked?.id === player.id ? (
                                     <div className="mt-4 grid grid-cols-2 gap-2">
-                                        <button type="button" onClick={() => setPicked(null)} disabled={busy !== null} className="h-14 rounded-xl bg-white/10 text-white font-bold">
+                                        <button type="button" onClick={() => setPicked(null)} disabled={Boolean(state.error) || busy !== null} className="h-14 rounded-xl bg-white/10 text-white font-bold">
                                             Cancel
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => recordWinner(player)}
-                                            disabled={busy !== null}
+                                            disabled={Boolean(state.error) || busy !== null}
                                             className="h-14 rounded-xl bg-green-600 text-white font-black inline-flex items-center justify-center gap-2"
                                         >
                                             {busy === `win-${player.id}` ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Confirm
@@ -216,10 +234,10 @@ const RefereeScreen = () => {
                                     <button
                                         type="button"
                                         onClick={() => setPicked(player)}
-                                        disabled={busy !== null}
+                                        disabled={Boolean(state.error) || busy !== null}
                                         className="mt-4 w-full h-14 rounded-xl bg-white text-gray-900 font-black text-lg inline-flex items-center justify-center gap-2 disabled:opacity-40"
                                     >
-                                        <Trophy className="w-5 h-5" /> {player.name.split(' ')[0]} wins
+                                        <Trophy className="w-5 h-5" /> {player.name} wins
                                     </button>
                                 )}
                             </div>

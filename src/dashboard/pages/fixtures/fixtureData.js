@@ -73,6 +73,7 @@ export const useFixtureState = (formId) => {
             error: null,
             service: payload.service ?? current.service,
             types: payload.types ?? current.types,
+            playerDisplay: payload.playerDisplay,
             fixture: payload.fixture ?? null,
             categories: payload.categories ?? [],
         }));
@@ -105,9 +106,9 @@ export const useFixtureState = (formId) => {
      * With redraw, the existing draw is thrown away first and rebuilt from
      * whoever is registered now.
      */
-    const startCategory = useCallback(async (category, redraw = false) => {
+    const startCategory = useCallback(async (category, redraw = false, shuffle = true) => {
         try {
-            apply(await api.post(`/forms/${formId}/fixture/categories`, { category, redraw }));
+            apply(await api.post(`/forms/${formId}/fixture/categories`, { category, redraw, shuffle }));
             invalidateFixtureDrawCache(formId, category);
             return { ok: true };
         } catch (error) {
@@ -160,6 +161,16 @@ export const useFixtureState = (formId) => {
         }
     }, [formId]);
 
+    const unlockCategory = useCallback(async (category) => {
+        try {
+            apply(await api.post(`/forms/${formId}/fixture/categories/unlock`, { category }));
+            invalidateFixtureDrawCache(formId, category);
+            return { ok: true };
+        } catch (error) {
+            return { ok: false, message: messageOf(error, 'Could not unlock this category') };
+        }
+    }, [formId]);
+
     const completeSingleCategory = useCallback(async (category) => {
         try {
             apply(await api.post(`/forms/${formId}/fixture/categories/single`, { category }));
@@ -170,7 +181,13 @@ export const useFixtureState = (formId) => {
         }
     }, [formId]);
 
-    return { ...state, saveType, startCategory, addLateEntries, resetCategory, completeCategory, completeSingleCategory, stateOf, isStarted, isCompleted };
+    const savePlayerDisplay = async (draft) => {
+        const payload = await api.put(`/forms/${formId}/fixture/player-display`, draft);
+        invalidateFixtureDrawCache(formId);
+        apply(payload);
+    };
+
+    return { ...state, savePlayerDisplay, saveType, startCategory, addLateEntries, resetCategory, unlockCategory, completeCategory, completeSingleCategory, stateOf, isStarted, isCompleted };
 };
 
 /**

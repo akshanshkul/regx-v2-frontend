@@ -7,9 +7,9 @@ import DynamicForm from '../../shared/forms/DynamicForm';
 /**
  * Edit any answer on one registration.
  *
- * It is the form the participant filled in — same fields, same rules — loaded
- * with their answers, so a correction is held to exactly what a submission is.
- * Category and fee are recomputed on the server when it is saved.
+ * The current editable form schema is loaded with this registration's answers,
+ * so organisers can add fields/options to older submissions. Category and fee
+ * are recomputed on the server when it is saved.
  */
 const EditSubmissionModal = ({ formId, row, onClose, onSaved }) => {
     const [state, setState] = useState({ loading: true, error: null, data: null });

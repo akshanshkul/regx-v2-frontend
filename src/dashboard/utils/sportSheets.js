@@ -90,14 +90,17 @@ const genderOf = (row) => {
     for (const section of row.submission.details ?? []) {
         const item = section.items.find((i) => isGender(i.key, i.type));
 
-        if (item && item.value) return String(item.value);
+        if (item && item.value) return String(item.value).trim();
     }
 
     return null;
 };
 
 const categoryOf = (row) =>
-    [genderOf(row), ...categoryColumns(row.columns).map((column) => row.entry[column.key] || '—')]
+    [
+        genderOf(row),
+        ...categoryColumns(row.columns).map((column) => String(row.entry[column.key] || '').trim() || '—'),
+    ]
         .filter(Boolean)
         .join(' · ');
 

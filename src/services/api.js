@@ -44,7 +44,8 @@ api.interceptors.request.use(
             config.headers.Authorization = `Bearer ${token}`;
         }
         const account = getAccountId();
-        if (account) {
+        // Personal identity and invitations stay usable after a team revokes access.
+        if (account && config.url !== '/auth/me' && !config.url?.startsWith('/invites/')) {
             config.headers['X-Account-Id'] = account;
         }
         if (config.data instanceof FormData) {

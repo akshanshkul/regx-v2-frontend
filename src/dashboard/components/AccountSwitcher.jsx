@@ -42,7 +42,7 @@ const AccountSwitcher = () => {
 
     const choose = (account) => {
         setAccountId(account.id === accounts[0].id ? null : account.id);
-        window.location.reload();
+        window.location.assign('/dashboard');
     };
 
     return (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     Plus, Search, MoreVertical, ExternalLink, ArrowRight, X, Trash2,
@@ -180,8 +180,12 @@ const IdCardCertificateModule = () => {
     const menuRef = useRef(null);
 
     // ── Modal States ───────────────────────────────────────────
-    const [createCollectionOpen, setCreateCollectionOpen] = useState(false);
-    const [newCollection, setNewCollection] = useState({ name: '', type: 'certificate', description: '', formId: '' });
+    const requestedType = useLocation().state?.create;
+    const [createCollectionOpen, setCreateCollectionOpen] = useState(['certificate', 'idcard'].includes(requestedType));
+    useEffect(() => {
+        if (createCollectionOpen) dispatch(fetchCertificateForms());
+    }, [createCollectionOpen, dispatch]);
+    const [newCollection, setNewCollection] = useState({ name: '', type: requestedType === 'idcard' ? 'idcard' : 'certificate', description: '', formId: '' });
 
     const [uploadModalOpen, setUploadModalOpen] = useState(false);
     const [uploadTarget, setUploadTarget] = useState(null); // { collection, mode: 'certificate'|'idcard' }
@@ -695,13 +699,7 @@ const IdCardCertificateModule = () => {
                     </p>
                 </div>
                 <button
-                    onClick={() => {
-                        setCreateCollectionOpen(true);
-
-                        // Fetched when the dialog is first opened, not on every
-                        // page load: most visits never create anything.
-                        dispatch(fetchCertificateForms());
-                    }}
+                    onClick={() => setCreateCollectionOpen(true)}
                     className="flex items-center gap-2 bg-regx-orange hover:bg-orange-600 text-white px-4 py-2.5 rounded-lg font-medium transition-colors shrink-0"
                 >
                     <FolderPlus className="w-5 h-5" />

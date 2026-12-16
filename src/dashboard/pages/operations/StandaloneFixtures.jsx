@@ -448,6 +448,7 @@ const StandaloneFixtures = () => {
 
     const exportFixturePdf = () =>
         downloadFixturePdf({
+            sheetName: collection?.name?.trim(),
             title: draw?.fixture?.name ?? 'Fixture',
             typeName: collection?.fixtureTypeName ?? '',
             players: drawPlayers,
@@ -459,6 +460,7 @@ const StandaloneFixtures = () => {
 
     const exportRanking = () =>
         downloadRankingPdf({
+            sheetName: collection?.name?.trim(),
             title: draw?.fixture?.name ?? 'Fixture',
             typeName: collection?.fixtureTypeName ?? '',
             ranking: buildRanking(sides, drawPlayers, champion),
@@ -467,6 +469,7 @@ const StandaloneFixtures = () => {
 
     const exportTieSheet = () =>
         downloadTieSheet({
+            sheetName: collection?.name?.trim(),
             title: draw?.fixture?.name ?? 'Fixture',
             typeName: collection?.fixtureTypeName ?? '',
             sides,

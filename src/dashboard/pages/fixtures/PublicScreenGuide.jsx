@@ -3,6 +3,7 @@ import { Copy, ExternalLink, Gavel, LayoutGrid, Loader2, MonitorPlay, Radio, Rot
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import { TableLinks } from './TableSettings';
+import { hallMedia, logoHeights, scrollSpeeds } from '../../../fixtures/hallMedia';
 
 /** A link with Copy and Open beside it. */
 const LinkRow = ({ label, url }) => {
@@ -30,6 +31,133 @@ const LinkRow = ({ label, url }) => {
             <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 shrink-0">
                 <ExternalLink className="w-4 h-4" /> Open
             </a>
+        </div>
+    );
+};
+
+const hallOptions = [
+    { key: 'ui', label: 'Design (UI)', choices: ['Original', 'Red & blue arena'] },
+    { key: 'fs', label: 'Font (FS)', choices: ['Original', 'Oswald', 'Exo 2'] },
+    { key: 'nml', label: 'Next match (NML)', choices: ['Stacked', 'Side by side', 'Centered bold'] },
+];
+
+const HallScreenLink = ({ publicUrl, count }) => {
+    const [settings, setSettings] = useState({ ui: '1', fs: '1', nml: '2' });
+    const [layout, setLayout] = useState('default');
+    const [freeTables, setFreeTables] = useState('hide');
+    const [media, setMedia] = useState('off');
+    const [logoHeight, setLogoHeight] = useState('auto');
+    const [scrollSpeed, setScrollSpeed] = useState('1');
+    const [source, setSource] = useState('');
+    const [first, setFirst] = useState(1);
+    const [last, setLast] = useState(null);
+    const numbers = Array.from({ length: count }, (_, i) => i + 1);
+    const url = new URL(publicUrl);
+    for (const [key, value] of Object.entries(settings)) url.searchParams.set(key, value);
+    if (count && (first !== 1 || last !== null)) url.searchParams.set('tables', `${first}-${last ?? count}`);
+    if (layout !== 'default') url.searchParams.set('layout', layout);
+    if (count > 0) url.searchParams.set('free', freeTables);
+    const sources = source.split('\n').map(line => line.trim()).filter(Boolean);
+    const validMedia = hallMedia(media, sources);
+    if (validMedia) {
+        url.searchParams.set('media', media);
+        if (media === 'sponsors') {
+            url.searchParams.set('logoHeight', logoHeight);
+            url.searchParams.set('scrollSpeed', scrollSpeed);
+        }
+        sources.forEach(value => url.searchParams.append('src', value));
+    }
+
+    return (
+        <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+                {hallOptions.map(({ key, label, choices }) => (
+                    <label key={key} className="min-w-0 text-xs font-semibold text-gray-700">
+                        {label}
+                        <select
+                            value={settings[key]}
+                            onChange={e => setSettings({ ...settings, [key]: e.target.value })}
+                            className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm font-normal text-gray-900 focus:border-regx-orange"
+                        >
+                            {choices.map((choice, index) => (
+                                <option key={choice} value={index + 1}>{index + 1} · {choice}</option>
+                            ))}
+                        </select>
+                    </label>
+                ))}
+            </div>
+            {count > 0 && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs font-semibold text-gray-700 [&_select]:mt-1 [&_select]:block [&_select]:w-full [&_select]:rounded-lg [&_select]:border [&_select]:border-gray-300 [&_select]:bg-white [&_select]:p-2 [&_select]:text-sm [&_select]:font-normal">
+                    <label>From table
+                        <select value={first} onChange={e => {
+                            const start = Number(e.target.value);
+                            setFirst(start);
+                            if (last !== null && last < start) setLast(start);
+                        }}>
+                            {numbers.map(n => <option key={n} value={n}>Table {n}</option>)}
+                        </select>
+                    </label>
+                    <label>To table
+                        <select value={last ?? ''} onChange={e => setLast(Number(e.target.value) || null)}>
+                            <option value="">Last table ({count})</option>
+                            {numbers.slice(first - 1).map(n => <option key={n} value={n}>Table {n}</option>)}
+                        </select>
+                    </label>
+                    <label>Layout
+                        <select value={layout} onChange={e => setLayout(e.target.value)}>
+                            <option value="default">Default grid</option>
+                            <option value="horizontal">Horizontal row</option>
+                            <option value="vertical">Vertical column</option>
+                        </select>
+                    </label>
+                    <label>Free tables
+                        <select value={freeTables} onChange={e => setFreeTables(e.target.value)}>
+                            <option value="hide">Hide (default)</option>
+                            <option value="show">Show</option>
+                        </select>
+                    </label>
+                </div>
+            )}
+            <div className="rounded-xl border border-gray-200 p-3 space-y-2">
+                <label className="flex items-center justify-between gap-3 text-sm font-semibold text-gray-800">
+                    Media above footer
+                    <select className="rounded-lg border border-gray-300 bg-white p-2 font-normal"
+                        value={media} onChange={e => { setMedia(e.target.value); setSource(''); }}>
+                        <option value="off">Off (default)</option>
+                        <option value="sponsors">Sponsor images (auto-scroll)</option>
+                        <option value="youtube">YouTube video</option>
+                        <option value="video">Direct video</option>
+                    </select>
+                </label>
+                {media !== 'off' && <>
+                    {media === 'sponsors' && (
+                        <div className="grid grid-cols-2 gap-3 text-xs font-semibold text-gray-700">
+                            <label>Logo height
+                                <select className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-2 font-normal"
+                                    value={logoHeight} onChange={e => setLogoHeight(e.target.value)}>
+                                    <option value="auto">Auto (up to 80px)</option>
+                                    {logoHeights.map(px => <option key={px} value={px}>{px}px</option>)}
+                                </select>
+                            </label>
+                            <label>Auto-scroll speed
+                                <select className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-2 font-normal"
+                                    value={scrollSpeed} onChange={e => setScrollSpeed(e.target.value)}>
+                                    {scrollSpeeds.map(speed => <option key={speed} value={speed}>{speed}×{speed === 1 ? ' (default)' : ''}</option>)}
+                                </select>
+                            </label>
+                        </div>
+                    )}
+                    <label className="block text-xs text-gray-700">
+                        {media === 'sponsors' ? 'Up to 6 public HTTPS image links, one per line'
+                            : media === 'youtube' ? 'YouTube video link (HTTPS)' : 'Direct HTTPS video link (MP4 or WebM)'}
+                        <textarea className="mt-1 block w-full rounded-lg border border-gray-300 p-2"
+                            rows={media === 'sponsors' ? 3 : 1} value={source} onChange={e => setSource(e.target.value)} />
+                    </label>
+                    <p className="text-xs text-gray-500">Only shown when space is available. Links are public. Videos start muted and loop when supported.</p>
+                </>}
+            </div>
+            {media === 'off' || validMedia ? <LinkRow label="Hall screen" url={url.href} />
+                : <p role="status" className="text-xs text-amber-800">Enter valid media links to generate the hall screen link.</p>}
         </div>
     );
 };
@@ -98,6 +226,14 @@ const Section = ({ icon: Icon, title, children }) => (
 );
 
 const PARAMS = [
+    ['logoHeight', ['auto', ...logoHeights].join(', '), 'Sponsor height in pixels, limited by available space. Auto uses 8% of screen height up to 80px.'],
+    ['scrollSpeed', scrollSpeeds.join(', '), 'Speed multiplier for two or more sponsor logos. Default is 1.'],
+    ['free', 'hide, show', 'Hide free tables by default or show them within the selected table range.'],
+    ['tables', '1-4, 4-10', 'Show the inclusive range of table numbers. Omit to show all tables.'],
+    ['layout', 'default, horizontal, vertical', 'Use the responsive grid, one horizontal row or one vertical column.'],
+    ['ui', '1, 2', 'Hall design. 1 is the original (default). 2 is the red and blue arena. Both support fs and nml.'],
+    ['nml', '1, 2, 3', 'Next Up and Upcoming layout. 1 stacks the names, 2 shows them side by side (default), and 3 centers each name in bold.'],
+    ['fs', '1, 2, 3', 'Font for hall, table, livestream and results screens. 1 keeps the default, 2 uses Oswald and 3 uses Exo 2.'],
     ['table', '1, 2, 3 …', 'Shows that one table instead of the whole hall.'],
     ['showtype', 'normal · livestream', 'normal (default) is a full screen for a monitor. livestream is a see-through overlay for a video stream.'],
     ['view', 'banner · scorebug · ticker', 'Overlay style, for livestream. banner is a lower third with the two players either side of the table badge; scorebug a compact box in the corner; ticker a thin strip along the edge.'],
@@ -166,7 +302,7 @@ const PublicScreenGuide = ({ formId, publicUrl, anyStarted, onClose }) => {
                             <li>It updates by itself every 30 seconds — results recorded on the fixture page or by scanning show up without anyone touching it.</li>
                             <li>Fouls, byes and table numbers appear as they are recorded.</li>
                         </ul>
-                        <LinkRow label="Hall screen" url={publicUrl} />
+                        <HallScreenLink publicUrl={publicUrl} count={tables?.count ?? 0} />
                     </Section>
 
                     <Section icon={LayoutGrid} title="One table">

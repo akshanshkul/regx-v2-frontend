@@ -25,7 +25,7 @@ const standingsOf = (draw) => {
     const decisive = draw.rounds?.grand_final ?? sides[sides.length - 1]?.[1];
     const champion = decisive?.[decisive.length - 1]?.matches?.[0]?.winner?.name ?? null;
 
-    return { champion, ranking: buildRanking(sides, draw.players ?? [], champion), typeName: draw.category?.typeName };
+    return { sheetName: draw.category?.sheetName, champion, ranking: buildRanking(sides, draw.players ?? [], champion), typeName: draw.category?.typeName };
 };
 
 /** Runs the jobs a few at a time, so forty finished categories are not forty requests at once. */
@@ -201,7 +201,7 @@ const FixtureResults = ({ formId, formName }) => {
     const download = async (item, result) => {
         if (!result?.ranking) return;
 
-        await downloadRankingPdf({ title: item.category, typeName: result.typeName, ranking: result.ranking, champion: result.champion });
+        await downloadRankingPdf({ sheetName: formName?.trim() || result.sheetName, title: item.category, typeName: result.typeName, ranking: result.ranking, champion: result.champion });
     };
 
     const downloadAll = async () => {

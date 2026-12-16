@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { X, Loader2, RotateCcw, Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { X, Trash2, Loader2, RotateCcw, Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { parseServerDate } from '../../shared/utils/dates';
@@ -23,6 +23,10 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
     const [open, setOpen] = useState(null);
     const [busy, setBusy] = useState(null);
 
+    const [target, setTarget] = useState(null);
+    const dialog = useRef(null);
+    const request = useRef(0);
+
     useEffect(() => {
         const timer = setTimeout(() => {
             setTerm(search.trim());
@@ -33,6 +37,7 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
     }, [search]);
 
     const load = useCallback(async () => {
+        const token = ++request.current;
         setState((current) => ({ ...current, loading: true }));
 
         try {
@@ -40,8 +45,13 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
                 params: { hidden: 1, page, perPage: 25, search: term, sort: 'created_at', dir: 'desc' },
             });
 
-            setState({ loading: false, rows: response.data ?? [], meta: response.meta ?? null });
+            if (token !== request.current) return;
+            setState({
+                loading: false, rows: response.data ?? [], meta: response.meta ?? null,
+                canDelete: response.canDeleteHidden === true,
+            });
         } catch (error) {
+            if (token !== request.current) return;
             setState({ loading: false, rows: [], meta: null });
             toast.error(error?.response?.data?.message || 'Could not load the hidden registrations.');
         }
@@ -51,17 +61,25 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
         load();
     }, [load]);
 
-    const restore = async (row) => {
+    const changeRow = async (row, action) => {
         setBusy(row.id);
 
         try {
-            const response = await api.post(`/forms/${formId}/submissions/${row.id}/restore`);
+            const response = await api.post(`/forms/${formId}/submissions/${row.id}/${action}`);
 
-            toast.success(response.message || 'Restored.');
+            dialog.current?.close();
+            setTarget(null);
+            setOpen(null);
+            toast.success(response.message || 'Registration updated.');
             onRestored();
-            await load();
+            if (state.rows.length === 1 && page > 1) {
+                setState({ loading: true, rows: [], meta: null });
+                setPage(page - 1);
+            } else {
+                await load();
+            }
         } catch (error) {
-            toast.error(error?.response?.data?.message || 'Could not restore that registration.');
+            toast.error(error?.response?.data?.message || `Could not ${action} that registration.`);
         } finally {
             setBusy(null);
         }
@@ -71,6 +89,27 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
 
     return (
         <div className="fixed inset-0 z-[110] flex items-start justify-center overflow-y-auto bg-black/50 backdrop-blur-sm px-4 py-8">
+            <dialog
+                ref={dialog}
+                aria-labelledby="delete-hidden-title"
+                onCancel={(event) => busy && event.preventDefault()}
+                onClose={() => setTarget(null)}
+                className="m-auto w-[min(92vw,26rem)] rounded-2xl p-6 shadow-xl backdrop:bg-black/50"
+            >
+                <h3 id="delete-hidden-title" className="font-bold text-gray-900">Delete {target?.reference}?</h3>
+                <p className="mt-2 text-sm text-gray-600">
+                    This removes the registration from the app for everyone. It stays in the database
+                    and cannot be restored through the app. Payments will not be refunded.
+                </p>
+                <div className="mt-5 flex justify-end gap-3 text-sm">
+                    <button type="button" disabled={!!busy} onClick={() => dialog.current.close()}
+                        className="rounded-lg border border-gray-200 px-3 py-2">Cancel</button>
+                    <button type="button" disabled={!!busy || !target} onClick={() => changeRow(target, 'delete')}
+                        className="rounded-lg bg-red-600 px-3 py-2 font-medium text-white hover:bg-red-700 disabled:opacity-50">
+                        {busy ? 'Deleting...' : 'Delete registration'}
+                    </button>
+                </div>
+            </dialog>
             <div className="bg-white rounded-2xl w-full shadow-2xl">
                 <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-200">
                     <div>
@@ -96,6 +135,7 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
                         <input
                             type="search"
                             value={search}
+                            disabled={!!busy}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search reference, name, email…"
                             className="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
@@ -145,23 +185,38 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
                                             <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                                                 {row.deleted_at ? when(row.deleted_at) : '—'}
                                             </td>
-                                            <td className="pr-4 py-3 text-right">
+                                            <td className="pr-4 py-3 text-right whitespace-nowrap">
                                                 <button
                                                     type="button"
-                                                    disabled={busy === row.id}
+                                                    disabled={!!busy || loading}
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        restore(row);
+                                                        changeRow(row, 'restore');
                                                     }}
                                                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-50"
                                                 >
-                                                    {busy === row.id ? (
+                                                    {busy === row.id && !target ? (
                                                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                                     ) : (
                                                         <RotateCcw className="w-3.5 h-3.5" />
                                                     )}
                                                     Restore
                                                 </button>
+                                                {state.canDelete && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={!!busy || loading}
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            setTarget(row);
+                                                            dialog.current.showModal();
+                                                        }}
+                                                        className="ml-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                        Delete
+                                                    </button>
+                                                )}
                                             </td>
                                         </tr>
 
@@ -188,7 +243,7 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
-                                disabled={page <= 1}
+                                disabled={!!busy || page <= 1}
                                 onClick={() => setPage(page - 1)}
                                 aria-label="Previous page"
                                 className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40"
@@ -200,7 +255,7 @@ const HiddenSubmissionsModal = ({ formId, onClose, onRestored }) => {
                             </span>
                             <button
                                 type="button"
-                                disabled={page >= meta.pages}
+                                disabled={!!busy || page >= meta.pages}
                                 onClick={() => setPage(page + 1)}
                                 aria-label="Next page"
                                 className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-40"

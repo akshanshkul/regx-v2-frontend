@@ -76,6 +76,7 @@ import ReceiptEmailSettings from '../components/ReceiptEmailSettings';
 import FormDetails from '../components/FormDetails';
 import RuleBuilder from '../components/RuleBuilder';
 import SubmissionsTable from '../components/SubmissionsTable';
+import { fieldsWithInvalidOptionValues } from '../utils/optionValues';
 import SubmissionSummary from '../components/SubmissionSummary';
 import {
     DndContext, DragOverlay, closestCenter,
@@ -169,6 +170,7 @@ const FormBuilder = () => {
     const isSaving = useSelector(selectFormSaving);
     const isDirty = useSelector(selectFormDirty);
     const submissionsMeta = useSelector(selectSubmissionsMetaFor(formId));
+    const invalidOptionFields = fieldsWithInvalidOptionValues(schema?.fields ?? []);
 
     const [tab, setTab] = useState('fields');
     const [selectedKey, setSelectedKey] = useState(null);
@@ -499,6 +501,11 @@ const FormBuilder = () => {
     };
 
     const handleSave = async () => {
+        if (invalidOptionFields.length > 0) {
+            toast.error(`Option values must be unique and contain no spaces. Fix: ${invalidOptionFields.join(', ')}.`);
+            return;
+        }
+
         try {
             await dispatch(saveStructure({ formId, schema })).unwrap();
             toast.success('Saved.');
@@ -704,9 +711,15 @@ const FormBuilder = () => {
                             Only published forms are listed.
                         </span>
                     </div>
+                    {invalidOptionFields.length > 0 && (
+                        <span role="alert" className="self-center max-w-56 text-xs text-red-600">
+                            Fix duplicate or spaced option values in: {invalidOptionFields.join(', ')}.
+                        </span>
+                    )}
                     <button
                         onClick={handleSave}
-                        disabled={isSaving || !isDirty}
+                        disabled={isSaving || !isDirty || invalidOptionFields.length > 0}
+                        title={invalidOptionFields.length > 0 ? 'Fix duplicate or spaced option values before saving' : undefined}
                         className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
                     >
                         <Save className="w-4 h-4" />

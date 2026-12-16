@@ -1,3 +1,4 @@
+import PlayerDisplaySettings from './PlayerDisplaySettings';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -236,7 +237,7 @@ const Match = ({
                     <span className="w-4 shrink-0" />
                 )}
 
-                <span className={`flex-1 min-w-0 truncate ${player ? (won ? 'font-semibold text-green-800' : 'text-gray-900') : 'text-gray-400 italic'}`}>
+                <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${player ? (won ? 'font-semibold text-green-800' : 'text-gray-900') : 'text-gray-400 italic'}`}>
                     {player?.name ?? placeholder}
                 </span>
 
@@ -415,7 +416,7 @@ export const RoundColumns = ({ side, rounds, scoresEnabled, champion, ...actions
  * The draw as a document: players, then each side's rounds as a table of
  * matches with who won. Built in the browser from what is on screen.
  */
-export const downloadFixturePdf = async ({ title, typeName, players, sides, champion, scoresEnabled, byes = new Set() }) => {
+export const downloadFixturePdf = async ({ sheetName, title, typeName, players, sides, champion, scoresEnabled, byes = new Set() }) => {
     // A Fouls column only when some match has one.
     const showFouls = sides.some(([, rounds]) => rounds.some((round) => round.matches.some((m) => m.player1_fouls || m.player2_fouls)));
     const { jsPDF } = await import('jspdf');
@@ -423,9 +424,13 @@ export const downloadFixturePdf = async ({ title, typeName, players, sides, cham
 
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const margin = 14;
-    let y = margin;
+    doc.setFont('helvetica', 'bold').setFontSize(16);
+    const heading = sheetName ? doc.splitTextToSize(sheetName, doc.internal.pageSize.getWidth() - 2 * margin) : [];
+    const contentTop = margin + heading.length * 7;
+    const tableMargin = { top: contentTop, left: margin, right: margin };
+    let y = contentTop;
 
-    doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(17, 24, 39);
+    doc.setFontSize(heading.length ? 13 : 16).setTextColor(17, 24, 39);
     doc.text(String(title), margin, y);
     y += 6;
     doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(107, 114, 128);
@@ -434,7 +439,7 @@ export const downloadFixturePdf = async ({ title, typeName, players, sides, cham
 
     autoTable(doc, {
         startY: y,
-        margin: { left: margin, right: margin },
+        margin: tableMargin,
         head: [['#', 'Player', 'Registration']],
         body: players.map((p, i) => [i + 1, p.name, String(p.playerId).split(':')[0]]),
         styles: { fontSize: 8, cellPadding: 1.5 },
@@ -461,13 +466,13 @@ export const downloadFixturePdf = async ({ title, typeName, players, sides, cham
         doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(17, 24, 39);
         if (y > 270) {
             doc.addPage();
-            y = margin;
+            y = contentTop;
         }
         doc.text(sideLabel(side), margin, y);
 
         autoTable(doc, {
             startY: y + 2,
-            margin: { left: margin, right: margin },
+            margin: tableMargin,
             head: [['Round', 'Match', 'Player 1', 'Player 2', ...(scoresEnabled ? ['Score'] : ['']), ...(showFouls ? ['Fouls'] : []), 'Winner']],
             body: rows,
             styles: { fontSize: 8, cellPadding: 1.5 },
@@ -475,6 +480,15 @@ export const downloadFixturePdf = async ({ title, typeName, players, sides, cham
         });
         y = doc.lastAutoTable.finalY + 8;
     });
+
+    // Several tables can share a page. Add the heading once after pagination.
+    if (heading.length) {
+        for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+            doc.setPage(page);
+            doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(17, 24, 39);
+            doc.text(heading, margin, margin);
+        }
+    }
 
     doc.save(`${String(title).replace(/[^\w.-]+/g, '_')}-fixtures.pdf`);
 };
@@ -484,7 +498,7 @@ export const downloadFixturePdf = async ({ title, typeName, players, sides, cham
  * column per round, a box per match, the winner highlighted. Each side of the
  * draw starts on its own page.
  */
-export const downloadTieSheet = async ({ title, typeName, sides, champion, scoresEnabled }) => {
+export const downloadTieSheet = async ({ sheetName, title, typeName, sides, champion, scoresEnabled }) => {
     const { jsPDF } = await import('jspdf');
 
     // A5 landscape. Everything goes on ONE page when it can: the sides of the
@@ -496,7 +510,10 @@ export const downloadTieSheet = async ({ title, typeName, sides, champion, score
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 6;
     const gap = 5;
-    const headerH = 11; // the title lines
+    doc.setFont('helvetica', 'bold').setFontSize(12);
+    const heading = sheetName ? doc.splitTextToSize(sheetName, pageW - 2 * margin) : [];
+    const headingH = heading.length * 5;
+    const headerH = 11 + headingH;
     const labelH = 6; // a side's own heading and its round labels
     const lineGap = 0.8;
     const minBox = 4.6; // smallest match box that still reads when printed
@@ -517,10 +534,14 @@ export const downloadTieSheet = async ({ title, typeName, sides, champion, score
     const fontFor = (boxH) => (boxH < 6 ? 4.6 : boxH < 8 ? 5.5 : boxH < 11 ? 6.5 : 7.5);
 
     const drawHeading = (note) => {
+        if (heading.length) {
+            doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(17, 24, 39);
+            doc.text(heading, margin, margin + 3);
+        }
         doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(17, 24, 39);
-        doc.text(String(title), margin, margin + 3);
+        doc.text(String(title), margin, margin + headingH + 3);
         doc.setFont('helvetica', 'normal').setFontSize(6.5).setTextColor(107, 114, 128);
-        doc.text([typeName, champion ? `Champion: ${champion}` : null, note].filter(Boolean).join('  ·  '), margin, margin + 7);
+        doc.text([typeName, champion ? `Champion: ${champion}` : null, note].filter(Boolean).join('  ·  '), margin, margin + headingH + 7);
     };
 
     /**
@@ -765,25 +786,27 @@ export const buildRanking = (sides, players, champion) => {
     });
 };
 
-export const downloadRankingPdf = async ({ title, typeName, ranking, champion }) => {
+export const downloadRankingPdf = async ({ sheetName, title, typeName, ranking }) => {
     const { jsPDF } = await import('jspdf');
     const autoTable = (await import('jspdf-autotable')).default;
 
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const margin = 14;
 
-    doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(17, 24, 39);
-    doc.text(String(title), margin, margin);
-    doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(107, 114, 128);
-    doc.text(
-        ['Ranking list', typeName].filter(Boolean).join('  ·  '),
-        margin,
-        margin + 6
-    );
+    doc.setFont('helvetica', 'bold').setFontSize(16);
+    const heading = sheetName ? doc.splitTextToSize(sheetName, doc.internal.pageSize.getWidth() - 2 * margin) : [];
+    const categoryY = margin + heading.length * 7;
 
     autoTable(doc, {
-        startY: margin + 12,
-        margin: { left: margin, right: margin },
+        margin: { top: categoryY + 12, left: margin, right: margin },
+        willDrawPage: () => {
+            doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(17, 24, 39);
+            if (heading.length) doc.text(heading, margin, margin);
+            doc.setFontSize(heading.length ? 13 : 16);
+            doc.text(String(title), margin, categoryY);
+            doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(107, 114, 128);
+            doc.text(['Ranking list', typeName].filter(Boolean).join('  \u00b7  '), margin, categoryY + 6);
+        },
         head: [['Rank', 'Player', 'Registration']],
         body: ranking.map((r) => [ordinal(r.place), r.name, r.registration]),
         styles: { fontSize: 10, cellPadding: 2.5 },
@@ -806,7 +829,34 @@ const FixtureCategory = () => {
     const stored = useFixtureState(formId);
     const started = stored.isStarted(category);
 
-    const draw = useDraw(formId, category, started);
+    const rawDraw = useDraw(formId, category, started);
+    // Keep names on the organiser's draw without changing the shared draw cache.
+    const { players, rounds } = useMemo(() => {
+        if (stored.playerDisplay?.mode !== 'number') {
+            return { players: rawDraw.players, rounds: rawDraw.rounds };
+        }
+
+        const roster = rawDraw.players.map(player => {
+            const reference = player.playerId?.split(':')[0];
+            if (!player.originalName) return player;
+            return { ...player, name: reference ? player.originalName + ' (' + reference + ')' : player.originalName };
+        });
+        const names = new Map(roster.map(player => [String(player.id), player.name]));
+        const label = seat => seat && names.has(String(seat.id))
+            ? { ...seat, name: names.get(String(seat.id)) }
+            : seat;
+        const sides = Object.entries(rawDraw.rounds).map(([side, list]) => [side, list?.map(round => ({
+            ...round,
+            matches: round.matches.map(match => ({
+                ...match,
+                player1: label(match.player1),
+                player2: label(match.player2),
+                winner: label(match.winner),
+            })),
+        }))]);
+        return { players: roster, rounds: Object.fromEntries(sides) };
+    }, [rawDraw.players, rawDraw.rounds, stored.playerDisplay?.mode]);
+    const draw = { ...rawDraw, players, rounds };
 
     // Whether results are recorded with scores. A viewing preference, kept per form in this browser.
     const scoreKey = `regx:fixture-scores:${formId}`;
@@ -819,6 +869,7 @@ const FixtureCategory = () => {
     });
 
     const [showHistory, setShowHistory] = useState(false);
+    const [showPlayers, setShowPlayers] = useState(true);
 
     // A confirmation the match component can await before undoing played matches.
     const [confirmRequest, setConfirmRequest] = useState(null);
@@ -870,7 +921,7 @@ const FixtureCategory = () => {
     const [completing, setCompleting] = useState(false);
 
     const finish = async () => {
-        if (!window.confirm('Complete this fixture? It will be locked: no result can be changed, and it cannot be reset or redrawn.')) return;
+        if (!window.confirm('Complete this fixture? Results will be locked until you unlock the category from its three-dot menu.')) return;
 
         setCompleting(true);
         const result = await stored.completeCategory(category);
@@ -1012,6 +1063,7 @@ const FixtureCategory = () => {
                 type="button"
                 onClick={() =>
                     downloadFixturePdf({
+                        sheetName: info?.sheetName,
                         title: draw.bracket?.name ?? info?.name ?? category,
                         typeName: info?.typeName ?? draw.bracket?.type,
                         players: draw.players,
@@ -1033,6 +1085,7 @@ const FixtureCategory = () => {
                 type="button"
                 onClick={() =>
                     downloadRankingPdf({
+                        sheetName: info?.sheetName,
                         title: draw.bracket?.name ?? info?.name ?? category,
                         typeName: info?.typeName ?? draw.bracket?.type,
                         ranking: buildRanking(sides, draw.players, champion),
@@ -1052,6 +1105,7 @@ const FixtureCategory = () => {
                 type="button"
                 onClick={() =>
                     downloadTieSheet({
+                        sheetName: info?.sheetName,
                         title: draw.bracket?.name ?? info?.name ?? category,
                         typeName: info?.typeName ?? draw.bracket?.type,
                         sides,
@@ -1066,6 +1120,18 @@ const FixtureCategory = () => {
                 <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 Tie sheet
             </button>
+
+            <button
+                type="button"
+                aria-expanded={showPlayers}
+                aria-controls="fixture-player-list"
+                onClick={() => setShowPlayers(visible => !visible)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange"
+            >
+                <Users className="w-4 h-4" />
+                {showPlayers ? 'Hide players' : 'Show players'}
+            </button>
+            <PlayerDisplaySettings stored={stored} onSaved={draw.reload} />
 
             {/* History */}
             <button
@@ -1103,9 +1169,9 @@ const FixtureCategory = () => {
                 </div>
             )}
 
-            <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+            <div className={`grid grid-cols-1 gap-5 ${showPlayers ? 'lg:grid-cols-[280px_1fr]' : ''}`}>
                 {/* Players, from the fixture service */}
-                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden self-start">
+                <div id="fixture-player-list" hidden={!showPlayers} className="bg-white border border-gray-200 rounded-xl overflow-hidden self-start">
                     <h2 className="px-4 py-3 border-b border-gray-100 text-sm font-semibold text-gray-900">
                         Players <span className="text-gray-400 font-normal">({draw.players.length})</span>
                     </h2>
@@ -1117,8 +1183,7 @@ const FixtureCategory = () => {
                                 <li key={player.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                                     <span className="w-6 text-xs text-gray-400 tabular-nums">{index + 1}</span>
                                     <div className="min-w-0">
-                                        <p className="font-medium text-gray-900 truncate">{player.name}</p>
-                                        <p className="text-xs text-gray-500 truncate">{player.playerId.split(':')[0]}</p>
+                                        <p className="font-medium text-gray-900 [overflow-wrap:anywhere]">{player.name}</p>
                                     </div>
                                 </li>
                             ))}

@@ -54,6 +54,10 @@ export const ACCENTS = {
 /** Cards take their colour in turn, so neighbours never match. */
 export const accentFor = (index) => Object.values(ACCENTS)[index % Object.keys(ACCENTS).length];
 
+// Interleave twelve hues, shifting each group so all 50 table numbers have distinct colors.
+const arenaHues = [0, 210, 150, 30, 270, 180, 330, 90, 240, 60, 300, 120];
+export const arenaHue = (table) => arenaHues[(table - 1) % 12] + 6 * Math.floor((table - 1) / 12);
+
 export const STATUSES = {
     live: { label: 'LIVE', className: 'bg-white text-red-600', pulse: true },
     in_progress: { label: 'IN PROGRESS', className: 'bg-amber-300 text-amber-950', pulse: false },

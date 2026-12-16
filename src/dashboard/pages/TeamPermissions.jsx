@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    Users, Shield, Plus, X, Search, ShieldAlert, Calendar, FileText,
+    Users, Plus, X, Search, ShieldAlert, Calendar, FileText,
     Mail, Loader2, Copy, Send, Trash2, CheckCircle2, Lock, Pause, Play,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -21,18 +21,33 @@ import api from '../../services/api';
  */
 
 const ROLES = [
-    { id: 'admin', title: 'Admin', desc: 'Everything the owner can do, including billing and the team.' },
-    { id: 'manager', title: 'Event manager', desc: 'Every event and form, but not billing or the team.' },
-    { id: 'custom', title: 'Custom access', desc: 'Exactly the events, forms and powers you choose.' },
+    { id: 'staff', title: 'Operations staff', desc: 'Only selected tasks on assigned forms or events.' },
+    { id: 'admin', title: 'Admin', desc: 'Manage events, forms, payments, billing and the team.' },
+    { id: 'manager', title: 'Event manager', desc: 'All events, forms and payment details. No billing or team management.' },
+    { id: 'custom', title: 'Custom access', desc: 'Manage selected events and forms, including payment details.' },
+];
+
+const STAFF_TASKS = [
+    { key: 'updateWeight', label: 'Update weight' },
+    { key: 'markAttendance', label: 'Mark attendance' },
+    { key: 'viewPayments', label: 'View payment details' },
+    { key: 'viewStatus', label: 'View registration and review status' },
+    { key: 'viewContacts', label: 'View email and phone' },
 ];
 
 const ABILITIES = [
+    { key: 'viewPayments', label: 'View payment details (required for management)' },
     { key: 'createEvents', label: 'Create events' },
     { key: 'createForms', label: 'Create forms' },
     { key: 'manageBilling', label: 'Manage billing' },
 ];
 
 const emptyPermissions = {
+    updateWeight: false,
+    markAttendance: false,
+    viewPayments: false,
+    viewStatus: false,
+    viewContacts: false,
     createEvents: false,
     createForms: false,
     manageBilling: false,
@@ -54,11 +69,18 @@ const Avatar = ({ name, email }) => (
     </div>
 );
 
-const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
+const InviteModal = ({ member, events, forms, onClose, onSend, sending }) => {
     const [email, setEmail] = useState('');
     const [name, setName] = useState('');
-    const [role, setRole] = useState('manager');
-    const [permissions, setPermissions] = useState(emptyPermissions);
+    const [role, setRole] = useState(member?.role ?? 'staff');
+    const [permissions, setPermissions] = useState(() => ({
+        ...emptyPermissions,
+        formAccess: 'specific',
+        ...member?.permissions,
+        events: (member?.permissions?.events ?? []).map(Number),
+        forms: (member?.permissions?.forms ?? []).map(Number),
+    }));
+    const staff = role === 'staff';
 
     const set = (changes) => setPermissions((current) => ({ ...current, ...changes }));
 
@@ -67,22 +89,30 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
 
     // Only the forms of events this person will be able to reach.
     const reachableForms = useMemo(
-        () => (permissions.eventAccess === 'all' ? forms : forms.filter((form) => permissions.events.includes(form.event_id))),
+        () => (permissions.eventAccess === 'all' ? forms : forms.filter((form) => permissions.events.includes(Number(form.event_id)))),
         [forms, permissions.eventAccess, permissions.events]
     );
+
+    const selectedForms = permissions.forms.filter(id => reachableForms.some(form => Number(form.id) === id));
+    const missingScope = (permissions.eventAccess === 'specific' && !permissions.events.length)
+        || (permissions.formAccess === 'specific' && !selectedForms.length);
+    const invalid = (role === 'custom' && !permissions.viewPayments) || (staff || role === 'custom') && (missingScope || (staff && (
+        !STAFF_TASKS.some(task => permissions[task.key])
+        || (permissions.eventAccess === 'all' && permissions.formAccess === 'all')
+    )));
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
             <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-                    <h2 className="text-xl font-bold text-gray-900">Invite a team member</h2>
+                    <h2 className="text-xl font-bold text-gray-900">{member ? 'Edit access for ' + member.email : 'Invite a team member'}</h2>
                     <button onClick={onClose} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Close">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                    <div className="grid sm:grid-cols-2 gap-4">
+                    {!member && <div className="grid sm:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-semibold text-gray-900 mb-2">Email address</label>
                             <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="them@example.com" type="email" />
@@ -94,16 +124,20 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                             </label>
                             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" />
                         </div>
-                    </div>
+                    </div>}
 
                     <div>
                         <label className="block text-sm font-semibold text-gray-900 mb-3">Role</label>
-                        <div className="grid sm:grid-cols-3 gap-3">
+                        <div className="grid sm:grid-cols-2 gap-3">
                             {ROLES.map((option) => (
                                 <button
                                     type="button"
                                     key={option.id}
-                                    onClick={() => setRole(option.id)}
+                                    onClick={() => {
+                                        if (role === option.id) return;
+                                        setRole(option.id);
+                                        setPermissions({ ...emptyPermissions, formAccess: 'specific' });
+                                    }}
                                     className={`text-left p-4 rounded-2xl border-2 transition-all ${role === option.id ? 'border-regx-orange bg-orange-50/60' : 'border-gray-200 hover:border-gray-300'
                                         }`}
                                 >
@@ -119,12 +153,14 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                         </div>
                     </div>
 
-                    {role === 'custom' && (
+                    {(staff || role === 'custom') && (
                         <div className="space-y-5 border-t border-gray-100 pt-5">
                             <div>
                                 <label className="block text-sm font-semibold text-gray-900 mb-3">What they may do</label>
+                                {staff && <p className="text-sm text-gray-600 mb-3">Choose at least one task. Names and reference numbers are included. Select specific forms or choose events to include all their forms.</p>}
+                                {!staff && <p className="text-sm text-amber-800 mb-3">Management access includes payment details and registration editing. Choose Operations staff for limited access.</p>}
                                 <div className="grid sm:grid-cols-3 gap-2">
-                                    {ABILITIES.map((ability) => (
+                                    {(staff ? STAFF_TASKS : ABILITIES).map((ability) => (
                                         <label key={ability.key} className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-50">
                                             <input
                                                 type="checkbox"
@@ -145,7 +181,7 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                                     </label>
                                     <select
                                         value={permissions.eventAccess}
-                                        onChange={(e) => set({ eventAccess: e.target.value })}
+                                        onChange={(e) => set({ eventAccess: e.target.value, formAccess: e.target.value === 'specific' ? 'all' : 'specific', forms: [] })}
                                         className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm"
                                     >
                                         <option value="all">All events</option>
@@ -160,8 +196,8 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                                             <label key={event.id} className="flex items-center gap-2.5 p-3 cursor-pointer hover:bg-gray-50">
                                                 <input
                                                     type="checkbox"
-                                                    checked={permissions.events.includes(event.id)}
-                                                    onChange={() => toggleIn('events', event.id)}
+                                                    checked={permissions.events.includes(Number(event.id))}
+                                                    onChange={() => toggleIn('events', Number(event.id))}
                                                     className="w-4 h-4 accent-regx-orange"
                                                 />
                                                 <span className="text-sm text-gray-700 truncate">{event.name}</span>
@@ -181,7 +217,7 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                                         onChange={(e) => set({ formAccess: e.target.value })}
                                         className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm"
                                     >
-                                        <option value="all">All forms in those events</option>
+                                        {(!staff || permissions.eventAccess === 'specific') && <option value="all">All forms in those events</option>}
                                         <option value="specific">Chosen forms</option>
                                     </select>
                                 </div>
@@ -193,11 +229,11 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                                             <label key={form.id} className="flex items-center gap-2.5 p-3 cursor-pointer hover:bg-gray-50">
                                                 <input
                                                     type="checkbox"
-                                                    checked={permissions.forms.includes(form.id)}
-                                                    onChange={() => toggleIn('forms', form.id)}
+                                                    checked={permissions.forms.includes(Number(form.id))}
+                                                    onChange={() => toggleIn('forms', Number(form.id))}
                                                     className="w-4 h-4 accent-regx-orange"
                                                 />
-                                                <span className="text-sm text-gray-700 truncate">{form.name}</span>
+                                                <span className="text-sm text-gray-700 truncate">{events.find(event => Number(event.id) === Number(form.event_id))?.name || 'Standalone'} / {form.name}</span>
                                             </label>
                                         ))}
                                     </div>
@@ -211,9 +247,12 @@ const InviteModal = ({ events, forms, onClose, onSend, sending }) => {
                     <button onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-white">
                         Cancel
                     </button>
-                    <Button onClick={() => onSend({ email, name, role, permissions })} disabled={sending} className="flex items-center gap-2 px-5">
+                    <Button onClick={() => onSend({ email, name, role, permissions: {
+                        ...permissions, forms: selectedForms, manageRegistrations: role === 'custom',
+                        updateWeight: staff ? permissions.updateWeight : true, markAttendance: staff ? permissions.markAttendance : true,
+                    } })} disabled={sending || invalid} className="flex items-center gap-2 px-5">
                         {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                        Send invitation
+                        {member ? 'Save access' : 'Send invitation'}
                     </Button>
                 </div>
             </div>
@@ -270,7 +309,7 @@ const TeamPermissions = () => {
     };
 
     const sendInvite = async ({ email, name, role, permissions }) => {
-        if (!email.trim()) {
+        if (!inviting.id && !email.trim()) {
             toast.error('Enter an email address');
             return;
         }
@@ -278,11 +317,13 @@ const TeamPermissions = () => {
         setSending(true);
 
         try {
-            const result = await api.post('/team/invite', { email, name, role, permissions });
+            const result = inviting.id
+                ? await api.put('/team/members/' + inviting.id, { role, permissions })
+                : await api.post('/team/invite', { email, name, role, permissions });
 
             toast.success(result.message);
 
-            if (!result.emailed) {
+            if (!inviting.id && !result.emailed) {
                 toast('The email could not be sent — copy the invite link from the list instead.', { icon: '✉️' });
             }
 
@@ -327,7 +368,7 @@ const TeamPermissions = () => {
                         Team &amp; permissions
                     </h1>
                     <p className="text-sm text-gray-500 mt-1">
-                        Who may work in {data?.account?.isOwner ? 'your account' : `${data?.account?.name ?? 'this'} account`}, and on what.
+                        Choose who can work on each event or form. Dashboard totals are visible only to the owner.
                     </p>
                 </div>
 
@@ -470,26 +511,27 @@ const TeamPermissions = () => {
                                                 <ShieldAlert className="w-4 h-4 text-amber-500" /> Owner
                                             </span>
                                         ) : canManage ? (
-                                            <select
-                                                value={person.role}
-                                                disabled={busy !== null}
-                                                onChange={(e) => act('role', () => api.put(`/team/members/${person.id}`, { role: e.target.value }))}
-                                                className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm"
-                                            >
-                                                {ROLES.map((role) => (
-                                                    <option key={role.id} value={role.id}>{role.title}</option>
-                                                ))}
-                                            </select>
+                                            <button type="button" disabled={busy !== null}
+                                                onClick={() => setInviting(person)}
+                                                className="text-left text-sm font-medium text-regx-orange hover:underline">
+                                                {person.roleLabel} / Edit access
+                                            </button>
                                         ) : (
                                             <span className="font-medium text-gray-700">{person.roleLabel}</span>
                                         )}
                                     </td>
 
                                     <td className="px-6 py-4 text-sm text-gray-600">
-                                        {person.isOwner || person.role !== 'custom' ? (
+                                        {person.isOwner || !['staff', 'custom'].includes(person.role) ? (
                                             <span className="text-gray-400">Everything</span>
                                         ) : (
                                             <span>
+                                                {person.role === 'custom' && !person.permissions?.manageRegistrations && (
+                                                    <span className="block text-xs text-amber-800">Limited access. Review permissions.</span>
+                                                )}
+                                                {person.role === 'staff' && <span className="block text-xs font-medium">
+                                                    {STAFF_TASKS.filter(task => person.permissions?.[task.key]).map(task => task.label).join(', ')}
+                                                </span>}
                                                 {person.permissions?.eventAccess === 'specific'
                                                     ? `${person.permissions.events.length} event${person.permissions.events.length === 1 ? '' : 's'}`
                                                     : 'All events'}
@@ -586,6 +628,7 @@ const TeamPermissions = () => {
 
             {inviting && (
                 <InviteModal
+                    member={inviting.id ? inviting : null}
                     events={data?.events ?? []}
                     forms={data?.forms ?? []}
                     sending={sending}

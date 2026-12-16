@@ -1,3 +1,7 @@
+import { getAccountId } from '../../services/api';
+import { useNavigate } from 'react-router-dom';
+import { fetchFormsList, selectAllForms, selectFormsStatus } from '../../store/slices/formsSlice';
+import { encodeId } from '../../shared/utils/ids';
 import React, { useEffect, useState } from 'react';
 import {
     IndianRupee,
@@ -72,11 +76,79 @@ const StatCard = ({ title, value, icon, trend, bgColor, iconColor, textColor }) 
     </div>
 );
 
+const QuickActions = () => {
+    const dispatch = useDispatch();
+    const navigate = useNavigate();
+    const [choosingForm, setChoosingForm] = useState(false);
+    const forms = useSelector(selectAllForms);
+    const formsStatus = useSelector(selectFormsStatus);
+    const publishedForms = choosingForm ? forms.filter(form => form.status === 'published') : [];
+
+    const toggleImport = () => {
+        if (!choosingForm) dispatch(fetchFormsList());
+        setChoosingForm(!choosingForm);
+    };
+
+    return (
+        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col">
+            <h3 className="font-semibold text-gray-900 mb-4">Quick Actions</h3>
+            <div className="grid grid-cols-2 gap-3 flex-0">
+                <button type="button" onClick={() => navigate('/events/create')} className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg py-2 px-3 transition-colors border border-blue-100/50">
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Create Event</span>
+                </button>
+                <button type="button" onClick={() => toggleImport()} className="flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg py-2 px-3 transition-colors border border-green-100/50">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Import Registrations</span>
+                </button>
+                <button type="button" onClick={() => navigate('/dashboard/certificates', { state: { create: 'idcard' } })} className="flex items-center gap-2 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-lg py-2 px-3 transition-colors border border-purple-100/50">
+                    <IdCard className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Generate ID Cards</span>
+                </button>
+                <button type="button" onClick={() => navigate('/dashboard/certificates', { state: { create: 'certificate' } })} className="flex items-center gap-2 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-lg py-2 px-3 transition-colors border border-orange-100/50">
+                    <FileBarChart className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Create Certificate</span>
+                </button>
+                <button type="button" onClick={() => navigate('/dashboard/broadcast', { state: { compose: true } })} className="flex items-center gap-2 bg-pink-50 hover:bg-pink-100 text-pink-600 rounded-lg py-2 px-3 transition-colors border border-pink-100/50">
+                    <Bell className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Send Notifications</span>
+                </button>
+                <button type="button" onClick={() => navigate('/dashboard/reports')} className="flex items-center gap-2 bg-teal-50 hover:bg-teal-100 text-teal-600 rounded-lg py-2 px-3 transition-colors border border-teal-100/50">
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span className="text-[11px] font-medium leading-tight text-left">Download Reports</span>
+                </button>
+            </div>
+            {choosingForm && (
+                <div className="mt-3 text-sm text-gray-700">
+                    {formsStatus === 'loading' ? 'Loading forms...' : formsStatus === 'failed' ? (
+                        <button type="button" onClick={() => dispatch(fetchFormsList({ force: true }))} className="text-red-700 underline">Could not load forms. Retry</button>
+                    ) : publishedForms.length ? (
+                        <select
+                            aria-label="Select a published form for import"
+                            className="w-full rounded-lg border border-gray-300 bg-white p-2"
+                            defaultValue=""
+                            onChange={e => navigate('/forms/' + encodeId(e.target.value) + '/data', { state: { importRegistrations: true } })}
+                        >
+                            <option disabled value="">Choose a form to import into</option>
+                            {publishedForms.map(form => (
+                                <option key={form.id} value={form.id}>
+                                    {form.event_name ? form.event_name + ' ? ' : ''}{form.name}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <button type="button" onClick={() => navigate('/dashboard/forms')} className="underline">Publish a form first to import registrations</button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
 const Dashboard = () => {
     const { user } = useAuth();
 
     const dispatch = useDispatch();
-
     // Which slice of each widget is being looked at. The data itself lives in
     // the store, kept for five minutes, so coming back to this page costs
     // nothing and flipping a slicer back shows what was already loaded.
@@ -338,36 +410,7 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                {/* Quick Actions */}
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col">
-                    <h3 className="font-semibold text-gray-900 mb-4">Quick Actions</h3>
-                    <div className="grid grid-cols-2 gap-3 flex-0">
-                        <button className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg py-2 px-3 transition-colors border border-blue-100/50">
-                            <Plus className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Create Event</span>
-                        </button>
-                        <button className="flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg py-2 px-3 transition-colors border border-green-100/50">
-                            <Upload className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Import Registrations</span>
-                        </button>
-                        <button className="flex items-center gap-2 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-lg py-2 px-3 transition-colors border border-purple-100/50">
-                            <IdCard className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Generate ID Cards</span>
-                        </button>
-                        <button className="flex items-center gap-2 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-lg py-2 px-3 transition-colors border border-orange-100/50">
-                            <FileBarChart className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Create Certificate</span>
-                        </button>
-                        <button className="flex items-center gap-2 bg-pink-50 hover:bg-pink-100 text-pink-600 rounded-lg py-2 px-3 transition-colors border border-pink-100/50">
-                            <Bell className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Send Notifications</span>
-                        </button>
-                        <button className="flex items-center gap-2 bg-teal-50 hover:bg-teal-100 text-teal-600 rounded-lg py-2 px-3 transition-colors border border-teal-100/50">
-                            <Download className="w-4 h-4 shrink-0" />
-                            <span className="text-[11px] font-medium leading-tight text-left">Download Reports</span>
-                        </button>
-                    </div>
-                </div>
+                <QuickActions />
             </div>
 
             {/* Third Row */}
@@ -454,4 +497,6 @@ const Dashboard = () => {
     );
 };
 
-export default Dashboard;
+export default function DashboardHome() {
+    return getAccountId() ? <QuickActions /> : <Dashboard />;
+}

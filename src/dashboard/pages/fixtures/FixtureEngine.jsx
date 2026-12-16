@@ -1,8 +1,10 @@
+import PlayerDisplaySettings from './PlayerDisplaySettings';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-    ArrowLeft, Save, Swords, Users, Eye, Inbox, Loader2, AlertTriangle, Play, CheckCircle2, Lock, PlugZap, RotateCcw, Info, X, Trash2, Shuffle, MonitorPlay, LayoutGrid, Medal, Flag, History, Scale, ListOrdered, Maximize2,
+    FileSpreadsheet, EllipsisVertical,
+    ArrowLeft, Save, Swords, Users, Eye, Inbox, Loader2, AlertTriangle, Play, CheckCircle2, Lock, LockOpen, PlugZap, RotateCcw, Info, X, Trash2, Shuffle, MonitorPlay, LayoutGrid, Medal, Flag, History, Scale, ListOrdered, Maximize2,
 } from 'lucide-react';
 import { useFixtureData, useFixtureState } from './fixtureData';
 import ResultScanner from './ResultScanner';
@@ -110,6 +112,123 @@ const FixtureTypeModal = ({ type, onClose, onSave, saving, canSave }) => {
                     </button>
                 </div>
             </div>
+        </div>
+    );
+};
+
+const FixtureActions = ({
+    category,
+    started,
+    disabled,
+    redrawDisabled = false,
+    onAction,
+    onGenerateWithoutShuffle,
+    onRedrawWithoutShuffle,
+    onUnlock,
+}) => {
+    const [open, setOpen] = useState(false);
+    const root = React.useRef(null);
+    const trigger = React.useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const dismiss = (event) => {
+            if (!root.current?.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('pointerdown', dismiss);
+        document.addEventListener('focusin', dismiss);
+        return () => {
+            document.removeEventListener('pointerdown', dismiss);
+            document.removeEventListener('focusin', dismiss);
+        };
+    }, [open]);
+
+    return (
+        <div
+            ref={root}
+            className="relative -mr-1.5 -mt-1 shrink-0"
+            onKeyDown={(event) => {
+                if (event.key === 'Escape' && open) {
+                    setOpen(false);
+                    trigger.current.focus();
+                }
+            }}
+        >
+            <button
+                ref={trigger}
+                type="button"
+                aria-label={`Fixture options for ${category}`}
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="grid size-8 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-regx-orange aria-expanded:bg-gray-100 aria-expanded:text-gray-800"
+            >
+                <EllipsisVertical className="size-4" />
+            </button>
+            {open && (
+                <div className="absolute right-0 top-full z-20 mt-1 w-60 max-w-[75vw] rounded-xl border border-gray-200 bg-white p-1.5 text-sm shadow-lg">
+                    {onAction && (
+                        <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                                setOpen(false);
+                                onAction();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-gray-800 hover:bg-orange-50 hover:text-orange-800 disabled:opacity-50"
+                        >
+                            {started ? <Eye className="size-4" /> : <Shuffle className="size-4" />}
+                            {started ? 'Open generated fixture' : 'Generate fixture'}
+                        </button>
+                    )}
+                    {onUnlock && (
+                        <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                                setOpen(false);
+                                onUnlock();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-gray-800 hover:bg-orange-50 hover:text-orange-800 disabled:opacity-50"
+                        >
+                            <LockOpen className="size-4" /> Unlock category
+                        </button>
+                    )}
+                    {!started && (
+                        <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                                setOpen(false);
+                                onGenerateWithoutShuffle();
+                            }}
+                            className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-gray-800 hover:bg-orange-50 hover:text-orange-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ListOrdered className="mt-0.5 size-4 shrink-0" />
+                            <span>
+                                Generate without shuffle
+                                <span className="block text-xs font-normal text-gray-400">Keep registration order</span>
+                            </span>
+                        </button>
+                    )}
+                    {started && onRedrawWithoutShuffle && (
+                        <button
+                            type="button"
+                            disabled={redrawDisabled}
+                            onClick={() => {
+                                setOpen(false);
+                                onRedrawWithoutShuffle();
+                            }}
+                            className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-gray-800 hover:bg-orange-50 hover:text-orange-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ListOrdered className="mt-0.5 size-4 shrink-0" />
+                            <span>
+                                Redraw without shuffle
+                                <span className="block text-xs font-normal text-gray-400">Keep registration order</span>
+                            </span>
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
@@ -245,7 +364,7 @@ const FixtureEngine = () => {
         }
     };
 
-    const start = async (name = selected?.category) => {
+    const start = async (name = selected?.category, { shuffle = true } = {}) => {
         if (!name) return;
 
         if (stored.isStarted(name)) {
@@ -254,7 +373,7 @@ const FixtureEngine = () => {
         }
 
         setBusy(`start:${name}`);
-        const result = await stored.startCategory(name);
+        const result = await stored.startCategory(name, false, shuffle);
         setBusy(null);
 
         if (!result.ok) {
@@ -262,7 +381,7 @@ const FixtureEngine = () => {
             return;
         }
 
-        toast.success('Draw created');
+        toast.success(shuffle ? 'Draw created' : 'Draw created without shuffle');
         navigate(categoryPath(name));
     };
 
@@ -297,6 +416,38 @@ const FixtureEngine = () => {
     };
 
     /** Throw the draw away and build a new one from whoever is registered now. */
+    const exportPlayers = async (name) => {
+        setBusy(`export:${name}`);
+        try {
+            const { players } = await getFixtureDraw(formId, name);
+            if (!players?.length) return toast.error('No players in this draw');
+
+            const ExcelJS = (await import('exceljs')).default;
+            const workbook = new ExcelJS.Workbook();
+            const sheet = workbook.addWorksheet('Players');
+            sheet.columns = [
+                { header: 'Player Name', width: 36 },
+                { header: 'Ref No', width: 24 },
+            ];
+            sheet.getRow(1).font = { bold: true };
+            sheet.addRows(players.map(player => [player.originalName ?? player.name, String(player.playerId ?? '').split(':')[0]]));
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${name.replace(/[\\/:*?"<>|]/g, '-')}-players.xlsx`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            toast.error('Could not export fixture players');
+        } finally {
+            setBusy(null);
+        }
+    };
+
     /** The ranking list of a completed category: reads its draw, then builds the PDF. */
     const rankingPdf = async (name, info) => {
         setBusy(`rank:${name}`);
@@ -308,6 +459,7 @@ const FixtureEngine = () => {
             const champion = decisive?.[decisive.length - 1]?.matches?.[0]?.winner?.name ?? null;
 
             await downloadRankingPdf({
+                sheetName: form?.name?.trim() || draw.category?.sheetName || event?.title,
                 title: draw.bracket?.name ?? info?.name ?? name,
                 typeName: draw.category?.typeName ?? draw.bracket?.type,
                 ranking: buildRanking(sides, draw.players ?? [], champion),
@@ -320,10 +472,12 @@ const FixtureEngine = () => {
         }
     };
 
-    const redraw = async (name) => {
+    const redraw = async (name, { shuffle = true } = {}) => {
         const agreed = await ask({
-            title: 'Redraw this category?',
-            message: 'The current draw and any results recorded in it are deleted, and a new draw is made from everyone registered now.',
+            title: shuffle ? 'Redraw this category?' : 'Redraw this category without shuffle?',
+            message: shuffle
+                ? 'The current draw and any results recorded in it are deleted, and a new draw is made from everyone registered now.'
+                : 'The current draw and any results recorded in it are deleted, and a new draw is made in registration order without shuffling.',
             category: name,
             confirmLabel: 'Delete and redraw',
         });
@@ -331,11 +485,11 @@ const FixtureEngine = () => {
         if (!agreed) return;
 
         setBusy(`start:${name}`);
-        const result = await stored.startCategory(name, true);
+        const result = await stored.startCategory(name, true, shuffle);
         setBusy(null);
 
         if (result.ok) {
-            toast.success('Redrawn');
+            toast.success(shuffle ? 'Redrawn' : 'Redrawn without shuffle');
             navigate(categoryPath(name));
         } else {
             toast.error(result.message);
@@ -358,6 +512,24 @@ const FixtureEngine = () => {
         setBusy(null);
 
         result.ok ? toast.success(result.message || 'Late entries added') : toast.error(result.message);
+    };
+
+    const unlock = async (name, walkover) => {
+        const agreed = await ask({
+            title: 'Unlock this category?',
+            message: walkover
+                ? 'This removes the automatic win and returns the category to Not started. The registration stays in place.'
+                : 'The draw and match results will be kept. You can edit results again. The category will leave the standings until you complete it again.',
+            category: name,
+            confirmLabel: 'Unlock category',
+        });
+        if (!agreed) return;
+
+        setBusy(`unlock:${name}`);
+        const result = await stored.unlockCategory(name);
+        setBusy(null);
+        if (result.ok) toast.success('Category unlocked');
+        else toast.error(result.message);
     };
 
     /** Delete the draw and forget the category, so it can be started again. */
@@ -459,6 +631,8 @@ const FixtureEngine = () => {
                             <LayoutGrid className="w-4 h-4" /> Tables
                         </button>
                     )}
+
+                    <PlayerDisplaySettings stored={stored} />
 
                     {/* Counting fouls on matches, and how many lose one. */}
                     {connected && ready && (
@@ -696,7 +870,7 @@ const FixtureEngine = () => {
                                     }`}
                             >
                                 <div className="flex items-start justify-between gap-2">
-                                    <h2 className="font-semibold text-gray-900 leading-snug">{group.category}</h2>
+                                    <h2 className="min-w-0 flex-1 break-words font-semibold text-gray-900 leading-snug">{group.category}</h2>
                                     {started && (
                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-white text-[11px] font-medium shrink-0 ${completed ? 'bg-yellow-500' : 'bg-green-600'}`}>
                                             {completed ? <Lock className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />} {completed ? 'Completed' : 'Started'}
@@ -706,6 +880,18 @@ const FixtureEngine = () => {
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-medium shrink-0">
                                             <AlertTriangle className="w-3.5 h-3.5" /> Incomplete
                                         </span>
+                                    )}
+                                    {(started || (playable && !failed)) && (
+                                        <FixtureActions
+                                            category={group.category}
+                                            started={started}
+                                            disabled={busy !== null || (!started && (!ready || !connected))}
+                                            redrawDisabled={busy !== null || !ready}
+                                            onUnlock={completed ? () => unlock(group.category, info.walkover) : undefined}
+                                            onAction={info?.walkover ? undefined : () => started ? navigate(categoryPath(group.category)) : start(group.category)}
+                                            onGenerateWithoutShuffle={() => start(group.category, { shuffle: false })}
+                                            onRedrawWithoutShuffle={!completed ? () => redraw(group.category, { shuffle: false }) : undefined}
+                                        />
                                     )}
                                 </div>
 
@@ -763,7 +949,19 @@ const FixtureEngine = () => {
                                     <p className="mt-3 text-xs text-red-700">{info.error}</p>
                                 )}
 
-                                <div className={`mt-4 pt-4 border-t flex justify-end gap-2 ${started ? 'border-green-200' : 'border-gray-100'}`}>
+                                <div className={`mt-4 pt-4 border-t flex flex-wrap justify-end gap-2 ${started ? 'border-green-200' : 'border-gray-100'}`}>
+                                    {started && !info.walkover && (
+                                        <button
+                                            type="button"
+                                            onClick={() => exportPlayers(group.category)}
+                                            disabled={busy !== null}
+                                            title="Export players to Excel"
+                                            aria-label={`Export players to Excel for ${group.category}`}
+                                            className="inline-flex items-center justify-center p-2 rounded-lg border border-green-200 bg-white text-green-700 hover:bg-green-50 disabled:opacity-50"
+                                        >
+                                            {busy === `export:${group.category}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+                                        </button>
+                                    )}
                                     {failed && (
                                         <button
                                             type="button"

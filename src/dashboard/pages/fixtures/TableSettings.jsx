@@ -12,8 +12,7 @@ const REFRESH_SECONDS = 30;
  *
  *   Auto    — a free table takes the next waiting match, taking turns across
  *             categories, and never calls one person to two tables.
- *   Manual  — each category is given a table and plays there, one match at a
- *             time.
+ *   Manual shares each category queue across its selected tables.
  *
  * A match keeps its table until its result is in; then the table moves on.
  * The public screen shows the same tables.
@@ -84,7 +83,7 @@ export const TableLinks = ({ publicUrl, count }) => {
 
 const TableSettings = ({ formId, publicUrl, onClose }) => {
     const [state, setState] = useState({ loading: true, error: null, tables: null, categories: [] });
-    const [draft, setDraft] = useState(null); // { count, mode, categoryTables }
+    const [draft, setDraft] = useState(null); // { count, mode, categoryTables, finalTables }
     const [saving, setSaving] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -95,7 +94,9 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
             setDraft({
                 count: payload.tables?.count || 4,
                 mode: payload.tables?.mode ?? 'auto',
-                categoryTables: { ...(payload.tables?.categoryTables ?? {}) },
+                categoryTables: Object.fromEntries(Object.entries(payload.tables?.categoryTables ?? {})
+                    .map(([name, tables]) => [name, [].concat(tables)])),
+                finalTables: { ...(payload.tables?.finalTables ?? {}) },
             });
         }
     }, []);
@@ -135,6 +136,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
         saved &&
         (draft.count !== saved.count ||
             draft.mode !== saved.mode ||
+            JSON.stringify(sorted(draft.finalTables)) !== JSON.stringify(sorted(saved.finalTables ?? {})) ||
             JSON.stringify(sorted(draft.categoryTables)) !== JSON.stringify(sorted(saved.categoryTables ?? {})));
 
     const save = async (override) => {
@@ -154,14 +156,36 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
 
     const setCount = (value) =>
         setDraft((d) => {
-            const count = Math.max(1, Math.min(50, Number(value) || 1));
-            // A category on a table that no longer exists loses its table.
-            const categoryTables = Object.fromEntries(Object.entries(d.categoryTables).filter(([, t]) => t <= count));
-            return { ...d, count, categoryTables };
+            const count = Math.max(1, Math.min(50, Math.trunc(Number(value)) || 1));
+            const categoryTables = Object.fromEntries(Object.entries(d.categoryTables)
+                .map(([name, tables]) => [name, tables.filter((t) => t <= count)])
+                .filter(([, tables]) => tables.length));
+            const finalTables = Object.fromEntries(Object.entries(d.finalTables).filter(([, t]) => t <= count));
+            return { ...d, count, categoryTables, finalTables };
         });
 
+    const toggleTable = (name, table) => setDraft((d) => {
+        const categoryTables = { ...d.categoryTables };
+        const finalTables = { ...d.finalTables };
+        const selected = categoryTables[name] ?? [];
+        const next = selected.includes(table)
+            ? selected.filter((t) => t !== table)
+            : [...selected, table].sort((a, b) => a - b);
+        if (next.length) categoryTables[name] = next;
+        else delete categoryTables[name];
+        if (next.length < 2 || !next.includes(finalTables[name])) delete finalTables[name];
+        return { ...d, categoryTables, finalTables };
+    });
+
+    const chooseFinal = (name, table) => setDraft((d) => {
+        const finalTables = { ...d.finalTables };
+        if (table) finalTables[name] = Number(table);
+        else delete finalTables[name];
+        return { ...d, finalTables };
+    });
+
     const live = saved?.count > 0 ? saved.list ?? [] : [];
-    const busy = live.filter((t) => t.match).length;
+    const busy = live.filter((t) => t.match || t.reconnecting).length;
 
     return (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center overflow-y-auto p-4" onClick={onClose}>
@@ -240,7 +264,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                             <div className="grid sm:grid-cols-2 gap-3">
                                 {[
                                     ['auto', Shuffle, 'Automatic', 'A free table takes the next waiting match from any category, taking turns so no category waits too long.'],
-                                    ['manual', ListOrdered, 'By category', 'You give each category a table. Its matches play there, one after another.'],
+                                    ['manual', ListOrdered, 'By category', 'Choose one or more tables per category. Each free table takes the next eligible match.'],
                                 ].map(([mode, Icon, title, text]) => (
                                     <button
                                         key={mode}
@@ -264,41 +288,58 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                         {/* Manual: category → table */}
                         {draft.mode === 'manual' && (
                             <section>
-                                <p className="text-sm font-semibold text-gray-800 mb-2">Table for each category</p>
+                                <p className="text-sm font-semibold text-gray-800 mb-2">Tables for each category</p>
+                                <p className="mb-3 text-xs text-gray-500">
+                                    Select all tables that can run a category. Leave all unchecked to pause new assignments.
+                                    A designated final waits until its table is free.
+                                </p>
                                 {state.categories.length === 0 ? (
                                     <p className="text-sm text-gray-500">Start a category first — then give it a table here.</p>
                                 ) : (
                                     <ul className="divide-y divide-gray-100 border border-gray-200 rounded-xl">
-                                        {state.categories.map((cat) => (
-                                            <li key={cat.name} className="flex items-center gap-3 px-3 py-2.5">
-                                                <span className="min-w-0 flex-1">
-                                                    <span className="block text-sm font-medium text-gray-900 truncate">{cat.name}</span>
-                                                    <span className="block text-[11px] text-gray-500">
-                                                        {cat.waiting} match{cat.waiting === 1 ? '' : 'es'} waiting
-                                                    </span>
-                                                </span>
-                                                <select
-                                                    value={draft.categoryTables[cat.name] ?? ''}
-                                                    onChange={(e) =>
-                                                        setDraft((d) => {
-                                                            const next = { ...d.categoryTables };
-                                                            if (e.target.value === '') delete next[cat.name];
-                                                            else next[cat.name] = Number(e.target.value);
-                                                            return { ...d, categoryTables: next };
-                                                        })
-                                                    }
-                                                    aria-label={`Table for ${cat.name}`}
-                                                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-regx-orange"
-                                                >
-                                                    <option value="">No table</option>
-                                                    {Array.from({ length: draft.count }, (_, i) => i + 1).map((t) => (
-                                                        <option key={t} value={t}>
-                                                            Table {t}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </li>
-                                        ))}
+                                        {state.categories.map((cat) => {
+                                            const selected = draft.categoryTables[cat.name] ?? [];
+                                            return (
+                                                <li key={cat.name} className="p-3 space-y-3">
+                                                    <div className="flex flex-wrap items-center justify-between gap-1">
+                                                        <h4 className="text-sm font-semibold text-gray-900">{cat.name}</h4>
+                                                        <span className="text-xs text-gray-500">
+                                                            {cat.waiting} match{cat.waiting === 1 ? '' : 'es'} waiting
+                                                        </span>
+                                                    </div>
+                                                    <div role="group" aria-label={cat.name} className="flex flex-wrap gap-2">
+                                                        {Array.from({ length: draft.count }, (_, i) => i + 1).map((t) => (
+                                                            <button
+                                                                key={t}
+                                                                type="button"
+                                                                disabled={saving}
+                                                                aria-pressed={selected.includes(t)}
+                                                                onClick={() => toggleTable(cat.name, t)}
+                                                                className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-600 hover:border-regx-orange aria-pressed:border-regx-orange aria-pressed:bg-orange-50 aria-pressed:text-orange-800"
+                                                            >
+                                                                {selected.includes(t) && <span aria-hidden="true">&#10003; </span>}
+                                                                Table {t}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                    {selected.length > 1 && (
+                                                        <label className="flex flex-wrap items-center gap-2 text-xs font-medium text-gray-700">
+                                                            Final table
+                                                            <select
+                                                                aria-label={`Final table for ${cat.name}`}
+                                                                disabled={saving}
+                                                                value={draft.finalTables[cat.name] ?? ''}
+                                                                onChange={(e) => chooseFinal(cat.name, e.target.value)}
+                                                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                                            >
+                                                                <option value="">Any selected table</option>
+                                                                {selected.map((t) => <option key={t} value={t}>Table {t}</option>)}
+                                                            </select>
+                                                        </label>
+                                                    )}
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 )}
                             </section>
@@ -328,6 +369,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                                             className={`rounded-xl border p-3 ${table.match ? 'border-green-300 bg-green-50' : 'border-dashed border-gray-300 bg-gray-50'}`}
                                         >
                                             <p className="text-xs font-black tracking-wide text-gray-900">TABLE {table.table}</p>
+                                            {table.reconnecting && <p className="text-xs font-semibold text-amber-700">Reconnecting...</p>}
                                             {table.match ? (
                                                 <>
                                                     <p className="text-[11px] text-green-800 font-semibold truncate mt-1">{table.category}</p>
@@ -339,7 +381,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                                                 </>
                                             ) : (
                                                 <p className="text-[11px] text-gray-400 mt-1">
-                                                    Free
+                                                    {table.reconnecting ? table.category : 'Free'}
                                                     {saved.mode === 'manual' && table.categories.length === 0 ? ' · no category' : ''}
                                                 </p>
                                             )}

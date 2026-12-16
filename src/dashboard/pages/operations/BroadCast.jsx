@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -80,7 +81,8 @@ export default function Broadcast() {
     const recipientsLoading = broadcastState?.recipientsLoading ?? false;
     const creating = broadcastState?.creating ?? false;
 
-    const [showCreate, setShowCreate] = useState(false);
+    const location = useLocation();
+    const [showCreate, setShowCreate] = useState(location.state?.compose === true);
     const [eventId, setEventId] = useState("");
     const [formId, setFormId] = useState("");
     const [audienceType, setAudienceType] = useState("event");

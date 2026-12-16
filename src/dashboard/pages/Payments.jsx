@@ -46,7 +46,7 @@ const Payments = () => {
     const [scope, setScope] = useState('registrations');
 
     return (
-        <div className="max-w-[1400px] mx-auto">
+        <div className="max-w-8xl mx-auto">
             <nav className="flex gap-6 border-b border-gray-200 mb-5">
                 {[
                     ['registrations', 'Registration payments'],
@@ -289,7 +289,7 @@ const RegistrationPayments = () => {
     }, [meta?.pages, page]);
 
     return (
-        <div className="max-w-[1400px] mx-auto space-y-5 pb-12">
+        <div className="max-w-8xl mx-auto space-y-5 pb-12">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="text-xl font-bold text-gray-900">Payments</h1>
