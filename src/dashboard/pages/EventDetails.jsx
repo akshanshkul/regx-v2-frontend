@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
     ArrowLeft, 
     Calendar, 
     MapPin, 
     Edit, 
-    Share2, 
+    ExternalLink,
     Users, 
     Eye,
     ChevronRight,
@@ -105,6 +105,14 @@ const EventDetails = () => {
         return <div className="p-8 text-center text-gray-500">Event not found.</div>;
     }
 
+    // The same rule the API applies before it shows an event to the public.
+    const status = (event.status ?? '').trim().toLowerCase();
+    const notPublicBecause = ['draft', 'cancelled'].includes(status)
+        ? `This event is ${status}, so the public cannot view it.`
+        : Number(event.public_discoverable) !== 1
+            ? 'The public cannot view this event until "Show in public Discover" is on.'
+            : null;
+
     return (
         <div className="space-y-6 pb-12">
             {/* Breadcrumb / Back Button */}
@@ -146,8 +154,8 @@ const EventDetails = () => {
                         <div className="mt-3">
                             <div className="flex flex-wrap items-center gap-3 mb-1">
                                 <h1 className="text-2xl font-bold text-gray-900 font-display">{event.name}</h1>
-                                <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${getStatusColor(event.status)}`}>
-                                    {event.status}
+                                <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${getStatusColor(event.display_status)}`}>
+                                    {event.display_status}
                                 </span>
                             </div>
                             
@@ -172,11 +180,33 @@ const EventDetails = () => {
                     </div>
                 </div>
                 
-                <div className="px-6 pb-6 flex items-center gap-3 border-t border-gray-100 pt-4">
-                    <div className="hidden md:flex gap-3 ml-auto">
-                        <button className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg font-medium transition-colors backdrop-blur-sm flex items-center gap-2 border border-white/20">
-                            <Share2 className="w-4 h-4" /> Share
-                        </button>
+                <div className="px-6 pb-6 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4">
+                    {notPublicBecause && (
+                        <p className="text-sm text-gray-500">
+                            {notPublicBecause}{' '}
+                            <Link to={`/events/${encodeId(event.id)}/edit`} className="font-semibold text-regx-orange hover:underline">
+                                Change this
+                            </Link>
+                        </p>
+                    )}
+                    <div className="flex flex-wrap gap-3 ml-auto">
+                        {notPublicBecause ? (
+                            <button
+                                type="button"
+                                disabled
+                                className="bg-gray-50 text-gray-400 px-4 py-2 rounded-lg font-medium flex items-center gap-2 border border-gray-200 cursor-not-allowed"
+                            >
+                                <ExternalLink className="w-4 h-4" /> View event
+                            </button>
+                        ) : (
+                            <Link
+                                to={`/event/${encodeId(event.id)}`}
+                                target="_blank"
+                                className="bg-white hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 border border-gray-200"
+                            >
+                                <ExternalLink className="w-4 h-4" /> View event
+                            </Link>
+                        )}
                         <button 
                             onClick={() => navigate(`/events/${encodeId(event.id)}/edit`)}
                             className="bg-regx-orange hover:bg-orange-600 text-white px-5 py-2 rounded-lg font-medium transition-colors shadow-lg shadow-orange-500/20 flex items-center gap-2"
@@ -237,8 +267,8 @@ const EventDetails = () => {
                                     <DetailRow label="Type" value={event.type} />
                                     <DetailRow label="Subtype" value={event.subtype} />
                                     <DetailRow label="Status">
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${getStatusColor(event.status)}`}>
-                                            {event.status}
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${getStatusColor(event.display_status)}`}>
+                                            {event.display_status}
                                         </span>
                                     </DetailRow>
                                     <DetailRow label="Date" value={formatDate(event.date)} />
@@ -307,12 +337,16 @@ const EventDetails = () => {
                                     </div>
                                     <div>
                                         <p className="text-sm font-medium text-gray-500">Page Views</p>
-                                        <h3 className="text-2xl font-bold text-gray-300">—</h3>
+                                        <h3 className="text-2xl font-bold text-gray-900">
+                                            {Number(event.page_views ?? 0).toLocaleString('en-IN')}
+                                        </h3>
                                     </div>
                                 </div>
 
                                 <p className="text-xs text-gray-400 mt-2">
-                                    Page views are not being tracked yet.
+                                    {notPublicBecause
+                                        ? 'Counted once the public can view this event.'
+                                        : 'Visits to the public event page, on the website and in the app.'}
                                 </p>
                             </div>
 

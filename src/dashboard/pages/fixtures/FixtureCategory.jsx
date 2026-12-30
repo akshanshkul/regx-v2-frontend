@@ -2,7 +2,7 @@ import PlayerDisplaySettings from './PlayerDisplaySettings';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Loader2, Users, Trophy, RefreshCw, AlertTriangle, FileDown, Printer, Lock, CheckCircle2, Medal, SkipForward, Minus, Plus, History as HistoryIcon } from 'lucide-react';
+import { ArrowLeft, Loader2, Pause, Play, Users, Trophy, RefreshCw, AlertTriangle, FileDown, Printer, Lock, CheckCircle2, Medal, SkipForward, Minus, Plus, History as HistoryIcon } from 'lucide-react';
 import { useDraw, useFixtureState } from './fixtureData';
 import FixtureHistory from './FixtureHistory';
 import { parseServerDate } from '../../../shared/utils/dates';
@@ -102,9 +102,16 @@ const formatDate = (value) =>
  */
 const Match = ({
     match, side, roundIndex, scoresEnabled, onSetWinner, onResetWinner, onSetFouls, onMoveToTable, onConfirm,
-    tables = {}, tableCount = 0, byes = new Set(), foulRules = { enabled: false, limit: 0, auto: false }, locked = false,
+    holds = {}, heldNames = {}, onHold, tables = {}, tableCount = 0, byes = new Set(), foulRules = { enabled: false, limit: 0, auto: false }, locked = false,
 }) => {
     const table = tables[match.id] ?? null;
+    const held = Boolean(holds[match.id]);
+    const toggleHold = async () => {
+        setMoving(true);
+        const result = await onHold(match.id, table, !held);
+        setMoving(false);
+        if (!result.ok) toast.error(result.message);
+    };
     const [moving, setMoving] = useState(false);
 
     const [scores, setScores] = useState({ 1: '', 2: '' });
@@ -281,14 +288,15 @@ const Match = ({
         <div className={`border rounded-lg bg-white overflow-hidden ${decided ? 'border-green-200' : table ? 'border-regx-orange' : 'border-gray-200'}`}>
             {/* Called to a hall table right now. */}
             {table && !canMove && (
-                <p className="px-2.5 py-1 text-[11px] font-bold tracking-wide text-white bg-regx-orange">ON TABLE {table}</p>
+                <p className="px-2.5 py-1 text-[11px] font-bold tracking-wide text-white bg-regx-orange">ON TABLE {table}
+                    {held && onHold && <button type="button" disabled={moving} className="ml-2 underline" onClick={toggleHold}>Resume</button>}
+                </p>
             )}
 
             {/* Change the table by hand; it then stays there until the result is in. */}
             {canMove && (
-                <label
+                <div
                     className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold tracking-wide ${table ? 'text-white bg-regx-orange' : 'text-gray-500 bg-gray-50 border-b border-gray-100'}`}
-                    title={table ? 'Move this match to another table' : 'Put this match on a table'}
                 >
                     {table ? 'ON TABLE' : 'TABLE'}
                     <select
@@ -306,7 +314,17 @@ const Match = ({
                         ))}
                     </select>
                     {moving && <Loader2 className="w-3 h-3 animate-spin" />}
-                </label>
+                    {table && onHold && (
+                        <button type="button" aria-pressed={held} disabled={moving || saving !== null}
+                            onClick={toggleHold} title={held ? 'Resume the public table' : 'Put the public table on hold'}
+                            className={`ml-auto rounded px-2 py-0.5 font-bold disabled:opacity-60 ${held ? 'bg-amber-300 text-amber-950' : 'bg-white text-orange-700'}`}>
+                            {held ? 'Resume' : 'Hold'}
+                        </button>
+                    )}
+                </div>
+            )}
+            {held && heldNames[match.id] && (
+                <p className="bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">Held by {heldNames[match.id]}</p>
             )}
             {line(1)}
             <div className="border-t border-gray-100" />
@@ -919,6 +937,34 @@ const FixtureCategory = () => {
     const completed = stored.isCompleted(category);
     const allDecided = matches.length > 0 && played === matches.length;
     const [completing, setCompleting] = useState(false);
+    const [changingHold, setChangingHold] = useState(false);
+    const assignedIds = Object.keys(draw.tables);
+    const heldCount = assignedIds.filter(id => draw.holds?.[id]).length;
+    const allHeld = assignedIds.length > 0 && heldCount === assignedIds.length;
+    const tableNumbers = Object.values(draw.tables).sort((a, b) => a - b).join(', ');
+
+    const [picker, setPicker] = useState(null);
+    const names = Object.fromEntries(matches.flatMap(m => [m.player1, m.player2]).filter(Boolean).map(p => [p.id, p.name]));
+    const heldNames = Object.fromEntries(assignedIds.map(id => [id, names[draw.heldBy?.[id]]]));
+    const choosePlayer = matchId => new Promise(resolve => setPicker({
+        options: matches.filter(m => draw.tables[m.id] && !m.winner && m.player1 && m.player2 && (matchId == null || m.id === matchId))
+            .map(m => ({ ...m, table: draw.tables[m.id] })).sort((a, b) => a.table - b.table),
+        finish: id => { setPicker(null); resolve(id); },
+    }));
+    const changeMatchHold = async (id, table, held) => {
+        const player = held ? await choosePlayer(id) : null;
+        if (held && !player) return { ok: true };
+        return draw.setHold(id, table, held, player);
+    };
+    const toggleCategoryHold = async () => {
+        const player = allHeld ? null : await choosePlayer(null);
+        if (!allHeld && !player) return;
+        setChangingHold(true);
+        const result = await draw.setCategoryHold(!allHeld, player);
+        setChangingHold(false);
+        if (!result.ok) toast.error(result.message);
+        else toast.success(`Tables ${tableNumbers} ${allHeld ? 'resumed' : 'on hold'}`);
+    };
 
     const finish = async () => {
         if (!window.confirm('Complete this fixture? Results will be locked until you unlock the category from its three-dot menu.')) return;
@@ -1121,6 +1167,38 @@ const FixtureCategory = () => {
                 Tie sheet
             </button>
 
+            {picker && (
+                <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-label="Who requested the hold?"
+                    onCancel={() => picker.finish(null)}
+                    className="m-auto w-[min(92vw,26rem)] max-h-[80dvh] rounded-xl bg-white p-5 shadow-xl backdrop:bg-black/50">
+                    <h2 className="text-lg font-bold">Who requested the hold?</h2>
+                    {picker.options.map(m => (
+                        <div key={m.id} className="mt-4">
+                            <p className="mb-1 text-xs font-bold uppercase text-gray-500">Table {m.table}</p>
+                            {[m.player1, m.player2].map(p => (
+                                <button key={p.id} type="button" className="mb-1 block w-full rounded-lg border p-3 text-left font-semibold hover:bg-orange-50"
+                                    onClick={() => picker.finish(p.id)}>{p.name}</button>
+                            ))}
+                        </div>
+                    ))}
+                    {!picker.options.length && <p>No active players. Refresh the fixture.</p>}
+                    <button type="button" className="mt-4 w-full rounded-lg bg-gray-100 p-2" onClick={() => picker.finish(null)}>Cancel</button>
+                </dialog>
+            )}
+            {draw.holdEnabled && (!completed || heldCount > 0) && (
+                <button
+                    type="button"
+                    aria-pressed={allHeld ? true : heldCount ? 'mixed' : false}
+                    disabled={!assignedIds.length || changingHold || draw.loading}
+                    onClick={toggleCategoryHold}
+                    title={assignedIds.length ? `${allHeld ? 'Resume' : 'Hold'} tables ${tableNumbers}` : 'No tables assigned to this category'}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400 bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-950 hover:bg-amber-200 disabled:opacity-50"
+                >
+                    {changingHold ? <Loader2 className="size-4 animate-spin" /> : allHeld ? <Play className="size-4" /> : <Pause className="size-4" />}
+                    {allHeld ? 'Resume' : 'Hold'} {assignedIds.length} {assignedIds.length === 1 ? 'table' : 'tables'}
+                    {allHeld && <span className="max-w-40 truncate border-l border-amber-400 pl-2 text-xs">{draw.holdText}</span>}
+                </button>
+            )}
             <button
                 type="button"
                 aria-expanded={showPlayers}
@@ -1179,14 +1257,23 @@ const FixtureCategory = () => {
                         <p className="px-4 py-6 text-sm text-gray-500">No players in this bracket.</p>
                     ) : (
                         <ol className="divide-y divide-gray-100 max-h-[70vh] overflow-y-auto">
-                            {draw.players.map((player, index) => (
+                            {draw.players.map((player, index) => {
+                                const reference = player.playerId?.split(':')[0];
+                                const name = reference && player.name.endsWith(` (${reference})`)
+                                    ? player.name.slice(0, -reference.length - 3)
+                                    : player.name;
+                                return (
                                 <li key={player.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
                                     <span className="w-6 text-xs text-gray-400 tabular-nums">{index + 1}</span>
                                     <div className="min-w-0">
-                                        <p className="font-medium text-gray-900 [overflow-wrap:anywhere]">{player.name}</p>
+                                        <p className="font-medium text-gray-900 [overflow-wrap:anywhere]">{name}</p>
+                                        {reference && reference !== name && (
+                                            <p className="text-xs text-gray-500 [overflow-wrap:anywhere]">{reference}</p>
+                                        )}
                                     </div>
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ol>
                     )}
                 </div>
@@ -1209,6 +1296,8 @@ const FixtureCategory = () => {
                                 onConfirm={confirmReset}
                                 locked={completed}
                                 tables={draw.tables}
+                                holds={draw.holds} heldNames={heldNames}
+                                onHold={draw.holdEnabled && !changingHold ? changeMatchHold : undefined}
                                 byes={draw.byes}
                                 foulRules={draw.fouls}
                                 onSetFouls={draw.setFouls}

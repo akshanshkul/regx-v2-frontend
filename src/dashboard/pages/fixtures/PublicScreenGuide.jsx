@@ -246,8 +246,19 @@ const PARAMS = [
  * to copy for the hall, for a single table and for a stream, and how to use
  * them.
  */
-const PublicScreenGuide = ({ formId, publicUrl, anyStarted, onClose }) => {
+const PublicScreenGuide = ({ formId, publicUrl, anyStarted, onRenewPublic, onClose }) => {
     const [tables, setTables] = useState(null); // { count, mode } once loaded
+    const [renewingPublic, setRenewingPublic] = useState(false);
+
+    const renewPublic = async () => {
+        if (!window.confirm('Make new public screen links? The hall, table and stream links you have handed out stop working straight away, and every screen showing one must be given the new link.')) return;
+
+        setRenewingPublic(true);
+        const result = await onRenewPublic();
+        setRenewingPublic(false);
+
+        result.ok ? toast.success('New links made. Copy them again from here.') : toast.error(result.message);
+    };
 
     useEffect(() => {
         api.get(`/forms/${formId}/fixture/tables`)
@@ -303,6 +314,17 @@ const PublicScreenGuide = ({ formId, publicUrl, anyStarted, onClose }) => {
                             <li>Fouls, byes and table numbers appear as they are recorded.</li>
                         </ul>
                         <HallScreenLink publicUrl={publicUrl} count={tables?.count ?? 0} />
+                        {onRenewPublic && (
+                            <button
+                                type="button"
+                                onClick={renewPublic}
+                                disabled={renewingPublic}
+                                title="Stops every screen link handed out so far, and makes new ones"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:underline disabled:opacity-50"
+                            >
+                                {renewingPublic ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Replace all screen links
+                            </button>
+                        )}
                     </Section>
 
                     <Section icon={LayoutGrid} title="One table">

@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
     fetchEvents,
     deleteEvent,
-    setEventStatus,
+    updateEventStatus,
     selectEventsStatus,
     makeSelectFilteredEvents,
 } from '../../store/slices/eventsSlice';
@@ -110,14 +110,19 @@ const MyEvents = () => {
     };
 
     // Update Status Action
-    const handleUpdateStatus = () => {
+    const handleUpdateStatus = async () => {
         setIsUpdatingStatus(true);
-        // Local-only for now: there is no status endpoint yet, so this updates
-        // the store and will not survive a reload.
-        dispatch(setEventStatus({ id: selectedEvent.id, status: newStatus }));
-        toast.success('Event status updated locally.');
-        setIsUpdatingStatus(false);
-        setStatusModalOpen(false);
+        try {
+            const saved = await dispatch(updateEventStatus({ id: selectedEvent.id, status: newStatus })).unwrap();
+            toast.success(saved.display_status === saved.status
+                ? 'Event status updated.'
+                : `Saved as ${saved.status}. Its date has passed, so it still shows as ${saved.display_status}.`);
+            setStatusModalOpen(false);
+        } catch (message) {
+            toast.error(message || 'Failed to update the event status');
+        } finally {
+            setIsUpdatingStatus(false);
+        }
     };
 
     // OTP Handlers
@@ -317,8 +322,8 @@ const MyEvents = () => {
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getTypeColor(event.type)}`}>
                                             {event.type}
                                         </span>
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${getStatusColor(event.status)}`}>
-                                            {event.status}
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${getStatusColor(event.display_status)}`}>
+                                            {event.display_status}
                                         </span>
                                     </div>
 
@@ -422,8 +427,8 @@ const MyEvents = () => {
                             </div>
                             <div>
                                 <p className="text-xs text-gray-500 mb-1 font-medium">Current Status</p>
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${getStatusColor(selectedEvent.status)}`}>
-                                    {selectedEvent.status}
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${getStatusColor(selectedEvent.display_status)}`}>
+                                    {selectedEvent.display_status}
                                 </span>
                             </div>
                             <div>

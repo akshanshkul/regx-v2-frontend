@@ -5,6 +5,7 @@ import {
     normaliseCustom, customThemeStyle, customThemeClasses, loadCustomFonts,
 } from '../../forms/themes';
 import '../../forms/formThemes.css';
+import api from '../../services/api';
 
 const control =
     'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -118,6 +119,10 @@ const CustomThemeEditor = ({ form, onSave }) => {
                         <Colour label="Buttons and highlights" value={draft.accent} onChange={(v) => set({ accent: v })} />
                     </Group>
 
+                    <Group title="Background image">
+                        <BackgroundImage formId={form?.id} theme={draft} onChange={set} />
+                    </Group>
+
                     <Group title="Text">
                         <Select label="Body font" value={draft.font} onChange={(v) => set({ font: v })}>
                             {CUSTOM_FONTS.map((f) => (
@@ -190,6 +195,61 @@ const CustomThemeEditor = ({ form, onSave }) => {
                     <Preview form={form} theme={draft} />
                 </div>
             </div>
+        </div>
+    );
+};
+
+/** A picture behind the whole page. Uploaded at once; on the live form only after Save theme. */
+const BackgroundImage = ({ formId, theme, onChange }) => {
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+
+    const choose = async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 3 * 1024 * 1024) {
+            setError('Choose an image up to 3 MB.');
+            return;
+        }
+
+        setBusy(true);
+        setError('');
+
+        try {
+            const body = new FormData();
+            body.append('image', file);
+            const response = await api.post(`/forms/${formId}/content-image`, body);
+            onChange({ backgroundImage: response.data.key, backgroundImageUrl: response.data.url });
+        } catch (e) {
+            setError(e?.response?.data?.messages?.image || 'The image could not be uploaded.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-1 focus-within:ring-regx-orange">
+                    {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {theme.backgroundImage ? 'Replace image' : 'Upload image'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={choose} />
+                </label>
+
+                {theme.backgroundImage && (
+                    <button
+                        type="button"
+                        onClick={() => onChange({ backgroundImage: '', backgroundImageUrl: '' })}
+                        className="text-xs text-gray-500 hover:text-red-600 underline underline-offset-2"
+                    >
+                        Remove
+                    </button>
+                )}
+            </div>
+
+            <p className="text-xs text-gray-500">JPG, PNG or WebP, up to 3 MB. Your background colours tint it so text stays readable.</p>
+            {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         </div>
     );
 };

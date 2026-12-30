@@ -160,6 +160,12 @@ export const normaliseCustom = (raw = {}) => {
     c.eyebrow = typeof raw?.eyebrow === 'string' ? raw.eyebrow.slice(0, 80) : '';
     c.submitLabel = typeof raw?.submitLabel === 'string' ? raw.submitLabel.slice(0, 40) : '';
 
+    // The key is what is saved; the URL comes from the server beside it.
+    if (typeof raw?.backgroundImage === 'string' && raw.backgroundImage) {
+        c.backgroundImage = raw.backgroundImage;
+        if (typeof raw.backgroundImageUrl === 'string') c.backgroundImageUrl = raw.backgroundImageUrl;
+    }
+
     return c;
 };
 
@@ -194,6 +200,7 @@ export const customThemeStyle = (raw) => {
         '--rfc-page-text': isDark(c.background) ? '#f8fafc' : '#0f172a',
         '--rfc-font': fontCss(c.font),
         '--rfc-heading-font': fontCss(c.headingFont),
+        '--rfc-image': c.backgroundImageUrl ? `url("${c.backgroundImageUrl.replace(/"/g, '%22')}")` : 'none',
         '--rfc-radius': { sharp: '0px', rounded: '14px', round: '26px' }[c.corners],
         '--rfc-control-radius': { sharp: '0px', rounded: '10px', round: '999px' }[c.corners],
     };
@@ -202,7 +209,9 @@ export const customThemeStyle = (raw) => {
 /** Classes the custom theme's layout choices switch on. */
 export const customThemeClasses = (raw) => {
     const c = normaliseCustom(raw);
-    return [`rfc-header-${c.header}`, `rfc-align-${c.align}`].join(' ');
+    return [`rfc-header-${c.header}`, `rfc-align-${c.align}`, c.backgroundImageUrl ? 'rfc-has-image' : '']
+        .filter(Boolean)
+        .join(' ');
 };
 
 /** Loads the custom theme's chosen typefaces. */

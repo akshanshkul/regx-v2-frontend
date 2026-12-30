@@ -14,6 +14,7 @@ import {
     customThemeStyle, customThemeClasses, loadCustomFonts, normaliseCustom,
 } from '../themes';
 import '../formThemes.css';
+import VerificationFields from '../../shared/VerificationFields';
 
 /**
  * Participant-facing registration form at /form/:slug.
@@ -184,6 +185,7 @@ const PublicForm = () => {
     const [serverErrors, setServerErrors] = useState({});
     const [receipt, setReceipt] = useState(null);
     const [verificationKey, setVerificationKey] = useState('');
+    const [verificationExtra, setVerificationExtra] = useState({});
     const [verificationError, setVerificationError] = useState('');
     const [isVerifying, setIsVerifying] = useState(false);
     const [verification, setVerification] = useState(null);
@@ -309,9 +311,10 @@ const PublicForm = () => {
         setVerificationError('');
 
         try {
-            const response = await publicApi.post(`/form/${slug}/verify`, { key: verificationKey });
+            const response = await publicApi.post(`/form/${slug}/verify`, { key: verificationKey, extra: verificationExtra });
             setVerification({ ...response.data.data, formSlug: slug });
             setVerificationKey('');
+            setVerificationExtra({});
             setServerErrors({});
         } catch (error) {
             const messages = error.response?.data?.messages;
@@ -703,30 +706,48 @@ const PublicForm = () => {
                             <div>
                                 <h2 className="rf-panel-title font-bold text-gray-900">Verify before registering</h2>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    Enter your {data.verification.keyLabel || 'verification key'} to unlock this form.
+                                    {data.verification.extraFields?.length
+                                        ? 'Fill in these details to unlock this form. All of them must match.'
+                                        : `Enter your ${data.verification.keyLabel || 'verification key'} to unlock this form.`}
                                 </p>
                             </div>
                         </div>
-                        <label className="block">
-                            <span className="block text-sm font-medium text-gray-700 mb-1">
-                                {data.verification.keyLabel || 'Verification key'}
-                            </span>
-                            <input
-                                type="text"
-                                value={verificationKey}
-                                onChange={(event) => setVerificationKey(event.target.value)}
-                                autoComplete="off"
-                                maxLength={256}
-                                required
-                                className="rf-input w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
+                        {data.verification.keyField ? (
+                            <VerificationFields
+                                fields={[{ field: data.verification.keyField, name: '#key', label: data.verification.keyLabel }]}
+                                schema={schema}
+                                values={{ '#key': verificationKey }}
+                                onChange={(values) => setVerificationKey(values['#key'])}
                             />
-                        </label>
+                        ) : (
+                            <label className="block">
+                                <span className="block text-sm font-medium text-gray-700 mb-1">
+                                    {data.verification.keyLabel || 'Verification key'}
+                                </span>
+                                <input
+                                    type="text"
+                                    value={verificationKey}
+                                    onChange={(event) => setVerificationKey(event.target.value)}
+                                    autoComplete="off"
+                                    maxLength={256}
+                                    required
+                                    className="rf-input w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none"
+                                />
+                            </label>
+                        )}
+                        <VerificationFields
+                            fields={data.verification.extraFields}
+                            schema={schema}
+                            values={verificationExtra}
+                            onChange={setVerificationExtra}
+                        />
                         {verificationError && (
-                            <p role="alert" className="text-sm text-red-700">{verificationError}</p>
+                            <p role="alert" className="text-sm text-red-700 whitespace-pre-line break-words">{verificationError}</p>
                         )}
                         <button
                             type="submit"
-                            disabled={isVerifying || !verificationKey.trim()}
+                            disabled={isVerifying || !verificationKey.trim()
+                                || (data.verification.extraFields || []).some((field) => !String(verificationExtra[field.name] ?? '').trim())}
                             className="w-full px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-regx-orange hover:bg-orange-600 disabled:opacity-50"
                         >
                             {isVerifying ? 'Checking…' : 'Verify and continue'}

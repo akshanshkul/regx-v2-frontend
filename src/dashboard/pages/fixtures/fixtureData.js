@@ -146,6 +146,16 @@ export const useFixtureState = (formId) => {
         [state.categories]
     );
 
+    /** New public-screen links: every hall, table and stream link made before stops working. */
+    const renewPublicLink = useCallback(async () => {
+        try {
+            apply(await api.post(`/forms/${formId}/fixture/public/renew`));
+            return { ok: true };
+        } catch (error) {
+            return { ok: false, message: messageOf(error, 'Could not make new links') };
+        }
+    }, [formId]);
+
     // A completed category is still a started one — it can be opened, just not changed.
     const isStarted = useCallback((category) => ['started', 'completed'].includes(stateOf(category)?.status), [stateOf]);
     const isCompleted = useCallback((category) => stateOf(category)?.status === 'completed', [stateOf]);
@@ -187,7 +197,7 @@ export const useFixtureState = (formId) => {
         apply(payload);
     };
 
-    return { ...state, savePlayerDisplay, saveType, startCategory, addLateEntries, resetCategory, unlockCategory, completeCategory, completeSingleCategory, stateOf, isStarted, isCompleted };
+    return { ...state, savePlayerDisplay, saveType, startCategory, addLateEntries, resetCategory, unlockCategory, completeCategory, completeSingleCategory, renewPublicLink, stateOf, isStarted, isCompleted };
 };
 
 /**
@@ -216,6 +226,10 @@ export const useDraw = (formId, category, enabled) => {
         category: payload.category ?? null,
         // { matchId: table } for the matches on a hall table right now.
         tables: payload.tables ?? {},
+        holdEnabled: Boolean(payload.holdEnabled),
+        holdText: payload.holdText || 'Hold',
+        holds: payload.holds ?? {},
+        heldBy: payload.heldBy ?? {},
         // How many tables the hall has (0 = tables are not used).
         tableCount: Number(payload.tableCount ?? 0),
         // "matchId:playerId" for each player who reached that match on a bye.
@@ -299,5 +313,41 @@ export const useDraw = (formId, category, enabled) => {
         }
     }, [formId, category]);
 
-    return { ...state, reload: load, setWinner, resetWinner, setFouls, moveToTable };
+    const setCategoryHold = useCallback(async (held, playerId = null) => {
+        try {
+            const payload = await api.put(`/forms/${formId}/fixture/categories/hold`, { category, tables: state.tables, held, heldBy: playerId });
+            invalidateFixtureDrawCache(formId, category);
+            const holds = held ? Object.fromEntries(Object.keys(state.tables).map(id => [id, true])) : {};
+            setState(current => ({ ...current, holds, heldBy: Object.fromEntries(Object.keys(holds).map(id => [id, playerId])), holdText: payload.holdText }));
+            return { ok: true };
+        } catch (error) {
+            if (error.response?.status === 409) {
+                invalidateFixtureDrawCache(formId, category);
+                load();
+            }
+            return { ok: false, message: messageOf(error, 'Could not change the category hold') };
+        }
+    }, [formId, category, state.tables, load]);
+
+    const setHold = useCallback(async (matchId, table, held, playerId = null) => {
+        try {
+            await api.put(`/forms/${formId}/fixture/matches/${matchId}/hold`, { category, table, held, heldBy: playerId });
+            invalidateFixtureDrawCache(formId, category);
+            setState(current => ({ ...current, heldBy: { ...current.heldBy, [matchId]: playerId }, holds: { ...current.holds, [matchId]: held } }));
+            return { ok: true };
+        } catch (error) {
+            if (error.response?.status === 409) {
+                invalidateFixtureDrawCache(formId, category);
+                load();
+            }
+            return { ok: false, message: messageOf(error, 'Could not change the hold') };
+        }
+    }, [formId, category, load]);
+
+    const reload = useCallback(() => {
+        invalidateFixtureDrawCache(formId, category);
+        return load();
+    }, [formId, category, load]);
+
+    return { ...state, reload, setWinner, resetWinner, setFouls, moveToTable, setHold, setCategoryHold };
 };

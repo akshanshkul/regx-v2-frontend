@@ -716,7 +716,7 @@ const FixtureEngine = () => {
             {showWeigh && <WeighCheck formId={formId} onClose={() => setShowWeigh(false)} />}
             {showLimits && <CategoryLimits formId={formId} onClose={() => setShowLimits(false)} onSaved={setLimits} />}
             {showScreenGuide && (
-                <PublicScreenGuide formId={formId} publicUrl={publicUrl} anyStarted={anyStarted} onClose={() => setShowScreenGuide(false)} />
+                <PublicScreenGuide formId={formId} publicUrl={publicUrl} anyStarted={anyStarted} onRenewPublic={stored.renewPublicLink} onClose={() => setShowScreenGuide(false)} />
             )}
 
             {showType && selectedType && (
@@ -949,7 +949,7 @@ const FixtureEngine = () => {
                                     <p className="mt-3 text-xs text-red-700">{info.error}</p>
                                 )}
 
-                                <div className={`mt-4 pt-4 border-t flex flex-wrap justify-end gap-2 ${started ? 'border-green-200' : 'border-gray-100'}`}>
+                                <div className={`mt-4 pt-4 border-t flex flex-wrap gap-2 ${started ? 'border-green-200' : 'border-gray-100'}`}>
                                     {started && !info.walkover && (
                                         <button
                                             type="button"
@@ -1020,7 +1020,7 @@ const FixtureEngine = () => {
                                         {started ? (
                                             <Link
                                                 to={categoryPath(group.category)}
-                                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-sm font-medium transition-colors ${completed ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-600 hover:bg-green-700'}`}
+                                                className={`ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-sm font-medium transition-colors ${completed ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-600 hover:bg-green-700'}`}
                                             >
                                                 <Eye className="w-4 h-4" /> View
                                             </Link>

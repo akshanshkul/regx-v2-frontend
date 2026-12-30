@@ -5,6 +5,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import DashboardNavbar from '../components/DashboardNavbar';
 import MobileNumberPrompt from '../components/MobileNumberPrompt';
+import Promotions from '../../shared/Promotions';
 import EmailVerificationPrompt from '../components/EmailVerificationPrompt';
 
 const DashboardLayout = () => {
@@ -52,6 +53,7 @@ const DashboardLayout = () => {
                 <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-8xl mx-auto w-full">
                     <MobileNumberPrompt />
                     <EmailVerificationPrompt />
+                    <Promotions placement="dashboard" />
                     <Outlet />
                 </main>
             </div>

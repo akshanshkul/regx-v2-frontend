@@ -14,7 +14,6 @@ import {
     Bell,
     Shield,
     Settings,
-    Download,
     FileText,
     BookOpen,
     Handshake,
@@ -24,6 +23,7 @@ import {
 import { useSelector } from 'react-redux';
 import { useAuth } from '../../hooks/useAuth';
 import { selectUnreadCount } from '../../store/slices/notificationsSlice';
+import DownloadApp from '../../shared/DownloadApp';
 
 const Sidebar = ({ isOpen, setIsOpen }) => {
     const { logout } = useAuth();
@@ -102,22 +102,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                 </div>
 
                 <div className="p-4 border-t border-gray-200">
-
-
-                    <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg mb-2 bg-regx-orange/10 border border-regx-orange/10">
-                        <div className="flex items-center gap-2.5">
-                            <Download className="w-5 h-5 text-regx-orange" />
-                            <span className="text-sm font-medium text-regx-orange">
-                                Download App
-                            </span>
-                        </div>
-
-                        <span className="text-[10px] font-medium text-regx-orange bg-regx-orange/10 px-2 py-1 rounded-md">
-                            Soon
-                        </span>
-                    </div>
-
-
+                    <DownloadApp />
 
                     <button
                         onClick={logout}

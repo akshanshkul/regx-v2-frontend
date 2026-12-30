@@ -7,7 +7,7 @@ import Button from '../../shared/components/Button';
 import toast from 'react-hot-toast';
 
 const Profile = () => {
-    const { user, refreshUser } = useAuth();
+    const { user, refreshUser, logout } = useAuth();
     const [name, setName] = useState(user?.name || '');
     const [phone, setPhone] = useState(user?.phone || '');
     const [loading, setLoading] = useState(false);
@@ -16,6 +16,7 @@ const Profile = () => {
     const [uploadedAvatarUrl, setUploadedAvatarUrl] = useState(null);
     const [avatarLoading, setAvatarLoading] = useState(false);
     const [passLoading, setPassLoading] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
     
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -114,14 +115,36 @@ const Profile = () => {
                 new_password: newPassword 
             });
             if (response.success) {
-                toast.success('Password updated successfully');
                 setCurrentPassword('');
                 setNewPassword('');
+
+                // The server ended every session, this one included.
+                if (response.data?.reauth) {
+                    toast.success('Password updated. Please sign in again.');
+                    setTimeout(logout, 1500);
+                } else {
+                    toast.success('Password updated successfully');
+                }
             }
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to update password');
         } finally {
             setPassLoading(false);
+        }
+    };
+
+    const handleSignOutEverywhere = async () => {
+        if (!window.confirm('Sign out of RegX on every device, including this one?')) return;
+
+        setSigningOut(true);
+
+        try {
+            await api.post('/auth/logout-all');
+        } catch {
+            // Even if the server could not be reached, this device still signs out.
+        } finally {
+            setSigningOut(false);
+            logout();
         }
     };
 
@@ -244,6 +267,20 @@ const Profile = () => {
                         />
                         <Button type="submit" isLoading={passLoading}>Update Password</Button>
                     </form>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-gray-200">
+                    <h2 className="text-lg font-bold">Where you are signed in</h2>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Lost a phone, used a shared computer, or think someone has your login? Sign out of every device at once.
+                    </p>
+                </div>
+                <div className="p-5">
+                    <Button type="button" variant="light" isLoading={signingOut} onClick={handleSignOutEverywhere}>
+                        Sign out of all devices
+                    </Button>
                 </div>
             </div>
         </div>

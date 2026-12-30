@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { LayoutGrid, Loader2, Minus, Plus, RefreshCw, Save, Shuffle, ListOrdered, X, Swords } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
+import HoldBadge from '../../../fixtures/HoldBadge';
+import { invalidateFixtureDrawCache } from '../../utils/fixtureDrawCache';
 import { messageOf } from './fixtureData';
 
 const REFRESH_SECONDS = 30;
@@ -93,6 +95,8 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
         if (resetDraft) {
             setDraft({
                 count: payload.tables?.count || 4,
+                holdEnabled: payload.tables?.holdEnabled ?? false,
+                holdText: payload.tables?.holdText ?? 'Hold',
                 mode: payload.tables?.mode ?? 'auto',
                 categoryTables: Object.fromEntries(Object.entries(payload.tables?.categoryTables ?? {})
                     .map(([name, tables]) => [name, [].concat(tables)])),
@@ -136,6 +140,8 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
         saved &&
         (draft.count !== saved.count ||
             draft.mode !== saved.mode ||
+            draft.holdEnabled !== Boolean(saved.holdEnabled) ||
+            draft.holdText !== (saved.holdText ?? 'Hold') ||
             JSON.stringify(sorted(draft.finalTables)) !== JSON.stringify(sorted(saved.finalTables ?? {})) ||
             JSON.stringify(sorted(draft.categoryTables)) !== JSON.stringify(sorted(saved.categoryTables ?? {})));
 
@@ -146,6 +152,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
         try {
             const payload = await api.put(`/forms/${formId}/fixture/tables`, body);
             apply(payload, true);
+            invalidateFixtureDrawCache(formId);
             toast.success(body.count === 0 ? 'Tables turned off' : 'Table settings saved');
         } catch (error) {
             toast.error(messageOf(error, 'Could not save the table settings'));
@@ -256,6 +263,28 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                                     </span>
                                 )}
                             </div>
+                        </section>
+
+                        <section className="rounded-xl border border-gray-200 p-3 space-y-3">
+                            <label className="flex items-start gap-2 cursor-pointer">
+                                <input type="checkbox" className="mt-1 accent-orange-600" checked={draft.holdEnabled}
+                                    onChange={e => setDraft({ ...draft, holdEnabled: e.target.checked })} />
+                                <span>
+                                    <span className="block text-sm font-semibold text-gray-800">Enable Hold button in fixtures</span>
+                                    <span className="block text-xs text-gray-500 mt-1">Use Hold beside Hide players for all tables in a category, or hold a single match on its card. Turning this off clears all holds.</span>
+                                </span>
+                            </label>
+                            {draft.holdEnabled && (
+                                <div className="flex flex-wrap gap-3 items-center">
+                                    <label className="flex-1 min-w-40 text-xs font-medium text-gray-600">
+                                        Hold message <span className="float-right text-gray-400">{draft.holdText.length}/24</span>
+                                        <input type="text" maxLength={24} placeholder="Hold" value={draft.holdText}
+                                            onChange={e => setDraft({ ...draft, holdText: e.target.value })}
+                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900" />
+                                    </label>
+                                    <HoldBadge text={draft.holdText.trim()} />
+                                </div>
+                            )}
                         </section>
 
                         {/* How matches reach them */}
@@ -369,6 +398,7 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
                                             className={`rounded-xl border p-3 ${table.match ? 'border-green-300 bg-green-50' : 'border-dashed border-gray-300 bg-gray-50'}`}
                                         >
                                             <p className="text-xs font-black tracking-wide text-gray-900">TABLE {table.table}</p>
+                                            {table.holdText && <HoldBadge text={table.holdText} />}
                                             {table.reconnecting && <p className="text-xs font-semibold text-amber-700">Reconnecting...</p>}
                                             {table.match ? (
                                                 <>

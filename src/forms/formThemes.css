@@ -2267,3 +2267,41 @@
     padding: 1.25rem;
     max-width: none;
 }
+
+/* The organiser's picture behind the page, tinted with the background colours so text on it still reads. */
+.rf-theme--custom.rfc-has-image .rf-bg {
+    background:
+        linear-gradient(
+            145deg,
+            color-mix(in srgb, var(--rfc-bg) 55%, transparent),
+            color-mix(in srgb, var(--rfc-bg2) 55%, transparent)
+        ),
+        var(--rfc-image) center / cover no-repeat;
+}
+
+/* Parts drawn in RegX orange (verify box, save button, ticks, focus rings) follow the theme's accent. */
+.rf-theme .text-regx-orange {
+    color: var(--rf-accent);
+}
+
+.rf-theme .border-regx-orange {
+    border-color: var(--rf-accent);
+}
+
+.rf-theme .bg-regx-orange,
+.rf-theme .bg-regx-orange:hover {
+    background-color: var(--rf-accent);
+    color: var(--rf-accent-text);
+}
+
+.rf-theme .bg-regx-orange:hover:not(:disabled) {
+    filter: brightness(1.05);
+}
+
+.rf-theme [class*='focus:ring-regx-orange']:focus {
+    --tw-ring-color: var(--rf-accent);
+}
+
+.rf-theme [class*='focus:border-regx-orange']:focus {
+    border-color: var(--rf-accent);
+}

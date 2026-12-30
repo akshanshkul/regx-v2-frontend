@@ -25,6 +25,7 @@ const LandingLayout = lazy(() => import('./landing/layouts/LandingLayout'));
 const Home = lazy(() => import('./landing/pages/Home'));
 const Pricing = lazy(() => import('./landing/pages/Pricing'));
 const Contact = lazy(() => import('./landing/pages/Contact'));
+const PublicEvent = lazy(() => import('./landing/pages/PublicEvent'));
 const PrivacyPolicy = lazy(() => import('./landing/pages/legal/PrivacyPolicy'));
 const TermsAndConditions = lazy(() => import('./landing/pages/legal/TermsAndConditions'));
 const RefundPolicy = lazy(() => import('./landing/pages/legal/RefundPolicy'));
@@ -301,6 +302,8 @@ function AppRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/contact" element={<Contact />} />
+        {/* Singular: /events/:id is the organiser's own, behind sign-in. */}
+        <Route path="/event/:id" element={<PublicEvent />} />
         <Route path="/terms" element={<TermsAndConditions />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/refund" element={<RefundPolicy />} />

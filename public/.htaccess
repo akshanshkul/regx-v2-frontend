@@ -1,3 +1,20 @@
+# SECURITY HEADERS
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # The camera is used by Attendance; everything else sensitive is off.
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(self)"
+  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+
+  # Content-Security-Policy, in REPORT-ONLY mode first: it changes nothing for
+  # visitors, and the browser console lists anything it would have blocked.
+  # Open the site, sign in, pay with Razorpay, scan a QR and open a public
+  # screen with the console open. When nothing is reported, change the header
+  # name below to Content-Security-Policy to enforce it.
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com https://accounts.google.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://regxv2.tenextservices.in https://api.razorpay.com https://lumberjack.razorpay.com https://accounts.google.com https://*.amazonaws.com https://www.google-analytics.com https://nominatim.openstreetmap.org; frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
+
 # FORCE JAVASCRIPT MIME TYPE FOR ALL .JS FILES
 <IfModule mod_mime.c>
   AddType application/javascript .js

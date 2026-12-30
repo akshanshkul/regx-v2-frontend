@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '../../hooks/useAuth';
+import BetaAppDownload from '../../shared/BetaAppDownload';
 import DashboardChart from '../components/DashboardChart';
 import {
     fetchDashboardStats,
@@ -196,6 +197,7 @@ const Dashboard = () => {
 
     return (
         <div className="space-y-6">
+            <BetaAppDownload />
             {/* Header */}
             <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>

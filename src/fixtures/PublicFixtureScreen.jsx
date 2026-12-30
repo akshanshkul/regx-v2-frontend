@@ -5,6 +5,7 @@ import '@fontsource-variable/exo-2';
 import './arena.css';
 import { hallMedia, logoHeights, scrollSpeeds } from './hallMedia';
 import TableScreen from './TableScreen';
+import { HoldDisplay } from './HoldBadge';
 import ResultsScreen from './ResultsScreen';
 import { CalendarDays, MapPin, UserRound, ChevronRight, Loader2, SkipForward, Trophy, WifiOff } from 'lucide-react';
 import { STATUSES, accentFor, arenaHue, initials } from './boardStyle';
@@ -154,7 +155,9 @@ const TableCard = ({ table, accent, showNext, arena, vertical }) => {
         >
             <header className={`${match ? accent.header : 'bg-white/5'} px-3 py-2 flex items-center justify-between gap-2`}>
                 <h2 className="text-white font-black tracking-widest text-[clamp(1rem,3.6cqw,2.25rem)]">TABLE {table.table}</h2>
-                {table.reconnecting ? (
+                {table.holdText ? (
+                    <span className="text-xs font-bold">PAUSED</span>
+                ) : table.reconnecting ? (
                     <span className="text-xs font-bold text-amber-300">RETRYING</span>
                 ) : match ? (
                     <StatusPill status="live" />
@@ -183,6 +186,11 @@ const TableCard = ({ table, accent, showNext, arena, vertical }) => {
                 )}
             </div>
 
+            {table.holdText ? (
+                <article className="col-span-2 grid grow place-items-center py-3">
+                    <HoldDisplay text={table.holdText} />
+                </article>
+            ) : <>
             {/* Who just won here — for a few seconds after the result. */}
             {table.justWon && (
                 <div className="px-3 py-1.5 flex items-center gap-2 bg-amber-400 text-gray-900 text-[11px] font-black tracking-wide min-w-0">
@@ -242,6 +250,7 @@ const TableCard = ({ table, accent, showNext, arena, vertical }) => {
                     )}
                 </div>
             )}
+            </>}
         </section>
     );
 };
@@ -507,7 +516,11 @@ const PublicFixtureScreen = () => {
         };
     }, [load]);
 
-    const interval = state.error ? Math.min(5, refreshSeconds) : refreshSeconds;
+    // Poll the inexpensive saved hold state more frequently, keeping the
+    // configured draw-cache lifetime in the request.
+    const interval = state.data?.tables?.holdEnabled
+        ? Math.min(3, refreshSeconds)
+        : state.error ? Math.min(5, refreshSeconds) : refreshSeconds;
     useEffect(() => {
         const timer = setInterval(load, interval * 1000);
         return () => clearInterval(timer);
@@ -524,7 +537,7 @@ const PublicFixtureScreen = () => {
         : allTables;
     const tables = searchParams.get('free') === 'show'
         ? selectedTables
-        : selectedTables.filter(table => table.match || table.reconnecting);
+        : selectedTables.filter(table => table.holdText || table.match || table.reconnecting);
     const layout = searchParams.get('layout');
     const hallRef = useRef(null);
     useLayoutEffect(() => {

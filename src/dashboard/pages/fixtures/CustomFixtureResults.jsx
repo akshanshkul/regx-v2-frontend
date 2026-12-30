@@ -397,6 +397,7 @@ const CustomFixtureResults = () => {
 
             const selectedExtraFields = selectableExportFields.filter((field) => selectedExportFieldIds.has(field.id));
             let categoriesWithFields = exportCategories;
+            const withoutAnswers = new Set();
 
             if (selectedExtraFields.length > 0) {
                 let entriesByPlayerId = submissionEntriesRef.current;
@@ -417,8 +418,11 @@ const CustomFixtureResults = () => {
                     category,
                     podium: podium.map((row) => {
                         const playerEntry = entriesByPlayerId.get(String(row.playerId ?? ''));
+                        // A registration deleted after the category was played keeps its
+                        // result, so the player is exported with these columns blank.
                         if (!playerEntry) {
-                            throw new Error(`Could not match ${row.name}'s fixture result to its form answers.`);
+                            withoutAnswers.add(`${row.name} (${row.registration || 'no registration'})`);
+                            return row;
                         }
 
                         const extraFields = {};
@@ -458,9 +462,18 @@ const CustomFixtureResults = () => {
             } else {
                 await downloadFixtureResultsExcel(formName, categoriesWithFields, formFields, selectedExtraFields);
             }
+
+            if (withoutAnswers.size > 0) {
+                toast(`Extra fields are blank for ${[...withoutAnswers].join(', ')}: the registration is no longer in this form.`, {
+                    icon: '\u26a0\ufe0f',
+                    duration: 8000,
+                });
+            }
         } catch (exportError) {
             const fileType = format === 'pdf' ? 'PDF' : 'Excel file';
-            toast.error(messageOf(exportError, `Could not build the custom results ${fileType}.`));
+            // Errors raised here, rather than by a request, already say what is wrong.
+            const reason = exportError?.isAxiosError ? '' : exportError?.message;
+            toast.error(messageOf(exportError, reason || `Could not build the custom results ${fileType}.`));
         } finally {
             setExporting(null);
         }

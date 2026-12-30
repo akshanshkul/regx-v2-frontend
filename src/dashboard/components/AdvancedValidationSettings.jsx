@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, ShieldCheck } from 'lucide-react';
 import api from '../../services/api';
+import VerificationFields from '../../shared/VerificationFields';
 
 const MAPPABLE_TYPES = new Set([
     'text', 'textarea', 'email', 'phone', 'number', 'date', 'datetime',
     'select', 'radio', 'multiselect', 'checkbox', 'gender', 'address',
     'country', 'state', 'district', 'city', 'yes_no',
+    // A photo the API sends: RegX downloads it and stores it as a normal upload.
+    'image',
 ]);
+
+const MAX_VERIFY_FIELDS = 10;
+const VERIFY_FIELD_TYPES = new Set(['text', 'email', 'phone', 'number', 'date']);
 
 const initialConfig = {
     enabled: false,
@@ -14,10 +20,15 @@ const initialConfig = {
     method: 'GET',
     keyLocation: 'query',
     keyName: 'key',
+    keyField: '',
     keyLabel: 'Verification key',
+    extraFields: [],
     successPath: 'data.verified',
+    failureMessage: '',
     headers: [],
     mapping: [],
+    photoHosts: [],
+    photoSendHeaders: false,
 };
 
 const errorText = (error) => {
@@ -29,7 +40,7 @@ const errorText = (error) => {
 
 const AdvancedValidationSettings = ({ formId, schema }) => {
     const [config, setConfig] = useState(initialConfig);
-    const [keyToTest, setKeyToTest] = useState('');
+    const [testValues, setTestValues] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
@@ -42,6 +53,11 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
         () => (schema?.fields || []).filter((field) => field.enabled !== false && MAPPABLE_TYPES.has(field.type)),
         [schema]
     );
+
+    // The photo options only matter once an image field is mapped.
+    const photoMapped = config.mapping.some((row) => fields.find((field) => field.key === row.field)?.type === 'image');
+
+    const checkable = useMemo(() => fields.filter((field) => VERIFY_FIELD_TYPES.has(field.type)), [fields]);
 
     useEffect(() => {
         let cancelled = false;
@@ -98,17 +114,39 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
         setMessage('');
         try {
             await persist();
-            const response = await api.post(`/forms/${formId}/verification/test`, { key: keyToTest });
+            const response = await api.post(`/forms/${formId}/verification/test`, { key: testValues['#key'], extra: testValues });
             const mappedFields = response.data?.mappedFields || [];
-            setMessage(mappedFields.length
+            const photos = response.data?.photos || [];
+            const photoNote = photos.map((photo) => ` Photo (${photo.field}): ${photo.message}`).join('');
+            setMessage((mappedFields.length
                 ? `API approved the key and returned values for: ${mappedFields.join(', ')}.`
-                : 'The API approved the key; no mapped values were returned.');
+                : 'The API approved the key; no mapped values were returned.') + photoNote);
         } catch (requestError) {
             setError(errorText(requestError));
         } finally {
             setTesting(false);
         }
     };
+
+    // The first field is the key the API looks people up by; the rest are checked against it.
+    // To the organiser they are one list.
+    const verifyFields = [
+        { field: config.keyField, name: config.keyName, label: config.keyLabel },
+        ...config.extraFields,
+    ];
+
+    const setVerifyFields = ([key, ...extraFields]) => patch({
+        keyField: key.field || '',
+        keyName: key.name,
+        keyLabel: key.label ?? '',
+        extraFields,
+    });
+
+    const updateVerifyField = (index, values) => setVerifyFields(
+        verifyFields.map((row, rowIndex) => (rowIndex === index ? { ...row, ...values } : row))
+    );
+
+    const testFields = verifyFields.map((row, index) => (index === 0 ? { ...row, name: '#key' } : row));
 
     const updateRow = (listName, index, values) => {
         const rows = [...config[listName]];
@@ -151,7 +189,7 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                     <div>
                         <h2 className="font-semibold text-gray-900">Advanced validation</h2>
                         <p className="mt-1 text-sm text-gray-500">
-                            Ask participants for a key, verify it with your HTTPS API, then unlock the form and prefill mapped fields.
+                            Ask participants for one or more fields, verify them with your HTTPS API, then unlock the form and prefill mapped fields.
                             Mapped values are read-only and the server uses the verified values at submission.
                         </p>
                     </div>
@@ -194,7 +232,7 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                         </select>
                     </label>
                     <label className="block">
-                        <span className="mb-1 block text-sm font-medium text-gray-700">Send key in</span>
+                        <span className="mb-1 block text-sm font-medium text-gray-700">Send fields in</span>
                         <select
                             value={config.keyLocation}
                             onChange={(event) => patch({ keyLocation: event.target.value })}
@@ -205,24 +243,69 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                             <option value="body">JSON request body</option>
                         </select>
                     </label>
-                    <label className="block">
-                        <span className="mb-1 block text-sm font-medium text-gray-700">Key parameter name</span>
-                        <input
-                            value={config.keyName}
-                            onChange={(event) => patch({ keyName: event.target.value })}
-                            maxLength={64}
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                        />
-                    </label>
-                    <label className="block">
-                        <span className="mb-1 block text-sm font-medium text-gray-700">Participant-facing label</span>
-                        <input
-                            value={config.keyLabel}
-                            onChange={(event) => patch({ keyLabel: event.target.value })}
-                            maxLength={80}
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                        />
-                    </label>
+                    <div className="sm:col-span-2">
+                        <div className="mb-1 flex items-center justify-between">
+                            <h3 className="text-sm font-medium text-gray-700">Fields to verify</h3>
+                            {verifyFields.length < MAX_VERIFY_FIELDS && (
+                                <button
+                                    type="button"
+                                    onClick={() => setVerifyFields([...verifyFields, { field: '', name: '' }])}
+                                    className="inline-flex items-center gap-1 text-sm font-medium text-regx-orange"
+                                >
+                                    <Plus className="h-4 w-4" /> Add field
+                                </button>
+                            )}
+                        </div>
+                        <p className="mb-3 text-xs text-gray-500">
+                            Choose fields of this form and the name your API knows each one by. Participants fill them in first, all
+                            of them go to your API in one call, and the answers then fill the form and are locked. Your API must
+                            refuse a value that does not match. To use a new field, add it to the form and save the draft first.
+                        </p>
+                        <div className="space-y-2">
+                            {verifyFields.map((row, index) => (
+                                <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                                    <select
+                                        aria-label={`Form field ${index + 1}`}
+                                        value={row.field || ''}
+                                        onChange={(event) => updateVerifyField(index, { field: event.target.value })}
+                                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                    >
+                                        <option value="">{index === 0 ? 'Not a form field, use my own label' : 'Choose a form field'}</option>
+                                        {checkable.map((option) => (
+                                            <option key={option.key} value={option.key}>{option.label} ({option.key})</option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        aria-label={`API parameter name ${index + 1}`}
+                                        value={row.name}
+                                        onChange={(event) => updateVerifyField(index, { name: event.target.value })}
+                                        placeholder={index === 0 ? 'API name, e.g. playerId' : 'API name, e.g. dateOfBirth'}
+                                        maxLength={64}
+                                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setVerifyFields(verifyFields.filter((_, rowIndex) => rowIndex !== index))}
+                                        disabled={verifyFields.length === 1}
+                                        aria-label={`Remove field ${index + 1}`}
+                                        className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-3 py-2 text-gray-500 hover:bg-gray-50 disabled:opacity-40"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                    {index === 0 && !row.field && (
+                                        <input
+                                            aria-label="Label participants see"
+                                            value={row.label}
+                                            onChange={(event) => updateVerifyField(0, { label: event.target.value })}
+                                            placeholder="Label participants see"
+                                            maxLength={80}
+                                            className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                        />
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                     <label className="block sm:col-span-2">
                         <span className="mb-1 block text-sm font-medium text-gray-700">Success response path</span>
                         <input
@@ -233,6 +316,21 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                         />
                         <span className="mt-1 block text-xs text-gray-500">
                             The path must resolve to boolean true, for example <code>data.verified</code>.
+                        </span>
+                    </label>
+                    <label className="block sm:col-span-2">
+                        <span className="mb-1 block text-sm font-medium text-gray-700">Message when verification fails</span>
+                        <textarea
+                            value={config.failureMessage}
+                            onChange={(event) => patch({ failureMessage: event.target.value })}
+                            placeholder="We could not find this ID. Check it and try again, or contact the organiser."
+                            maxLength={300}
+                            rows={2}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        />
+                        <span className="mt-1 block text-xs text-gray-500">
+                            Participants see this when your API does not approve their key. Leave it blank for the standard message.
+                            If your API is not working, they are asked to try again later instead.
                         </span>
                     </label>
                 </div>
@@ -330,26 +428,54 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                             <p className="rounded-lg bg-gray-50 px-3 py-4 text-sm text-gray-500">No prefill fields configured.</p>
                         )}
                     </div>
+
+                    {photoMapped && (
+                        <div className="mt-4 space-y-3 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+                            <div>
+                                <h4 className="text-sm font-semibold text-gray-800">Profile photo from the API</h4>
+                                <p className="mt-1 text-xs text-gray-600">
+                                    RegX downloads the photo as soon as the player is verified and stores its own copy, like a normal upload,
+                                    so it keeps working after the API link expires. The path can point to a link, a path on the API's server,
+                                    or the image as base64 (up to about 190 KB inline). If it cannot be had, the player can upload one.
+                                    Use <strong>Save and test</strong> below to check the photo.
+                                </p>
+                            </div>
+                            <label className="block text-xs font-medium text-gray-700">
+                                Other hosts the photo may come from (optional, one per line)
+                                <textarea
+                                    rows={2}
+                                    value={(config.photoHosts || []).join('\n')}
+                                    onChange={(event) => patch({ photoHosts: event.target.value.split(/\s+/).filter(Boolean) })}
+                                    placeholder="my-bucket.s3.ap-south-1.amazonaws.com"
+                                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono"
+                                />
+                                <span className="mt-1 block text-[11px] text-gray-500">The API's own host is always allowed. Add a host only if the photo link points somewhere else, such as an S3 bucket.</span>
+                            </label>
+                            <label className="flex items-start gap-2 text-xs text-gray-700">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(config.photoSendHeaders)}
+                                    onChange={(event) => patch({ photoSendHeaders: event.target.checked })}
+                                    className="mt-0.5 h-4 w-4 rounded accent-regx-orange"
+                                />
+                                <span>Send the custom headers above when downloading the photo (for links that need your API key). Only sent to the API's own host.</span>
+                            </label>
+                        </div>
+                    )}
                 </div>
             </section>
 
             <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 space-y-3">
                 <h3 className="font-semibold text-gray-900">Test the API</h3>
-                <p className="text-sm text-gray-500">Save settings and test with a real key. The key is sent only to your configured HTTPS endpoint.</p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                        type="password"
-                        value={keyToTest}
-                        onChange={(event) => setKeyToTest(event.target.value)}
-                        placeholder="Test verification key"
-                        autoComplete="new-password"
-                        maxLength={256}
-                        className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    />
+                <p className="text-sm text-gray-500">Save settings and test with real details. They are sent only to your configured HTTPS endpoint.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <VerificationFields fields={testFields} schema={schema} values={testValues} onChange={setTestValues} />
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                     <button
                         type="button"
                         onClick={test}
-                        disabled={testing || saving || !keyToTest.trim()}
+                        disabled={testing || saving || testFields.some((row) => !String(testValues[row.name] ?? '').trim())}
                         className="rounded-lg border border-regx-orange px-4 py-2 text-sm font-semibold text-regx-orange disabled:opacity-50"
                     >
                         {testing ? 'Testing…' : 'Save and test'}

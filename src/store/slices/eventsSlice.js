@@ -95,6 +95,18 @@ export const updateEvent = createAsyncThunk(
     }
 );
 
+export const updateEventStatus = createAsyncThunk(
+    'events/updateStatus',
+    async ({ id, status }, { rejectWithValue }) => {
+        try {
+            const response = await api.put(`/events/${id}/status`, { status });
+            return response.data;
+        } catch (error) {
+            return rejectWithValue(readError(error, 'Failed to update the event status'));
+        }
+    }
+);
+
 export const deleteEvent = createAsyncThunk(
     'events/delete',
     async (id, { rejectWithValue }) => {
@@ -142,13 +154,6 @@ const eventsSlice = createSlice({
         invalidateEvents(state) {
             state.lastFetched = null;
         },
-        // Optimistic local status change, used by the events list.
-        setEventStatus(state, action) {
-            const { id, status } = action.payload;
-            const event = state.items.find((item) => String(item.id) === String(id));
-            if (event) event.status = status;
-            if (state.byId[id]) state.byId[id].status = status;
-        },
     },
     extraReducers: (builder) => {
         builder
@@ -188,6 +193,9 @@ const eventsSlice = createSlice({
             .addCase(updateEvent.fulfilled, (state, action) => {
                 upsert(state, action.payload);
             })
+            .addCase(updateEventStatus.fulfilled, (state, action) => {
+                upsert(state, action.payload);
+            })
             .addCase(deleteEvent.fulfilled, (state, action) => {
                 const id = action.payload;
                 state.items = state.items.filter((item) => String(item.id) !== String(id));
@@ -196,7 +204,7 @@ const eventsSlice = createSlice({
     },
 });
 
-export const { invalidateEvents, setEventStatus } = eventsSlice.actions;
+export const { invalidateEvents } = eventsSlice.actions;
 
 export const selectEvents = (state) => state.events.items;
 export const selectEventsStatus = (state) => state.events.status;

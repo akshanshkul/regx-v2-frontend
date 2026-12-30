@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import {
     AlertCircle, ArrowDownToLine, ArrowUpRight, BarChart3, CalendarDays, CheckCircle2,
-    Clock3, FileSpreadsheet, FileText, Inbox, IndianRupee, Loader2, Printer, RefreshCw,
-    UsersRound,
+    Check, ChevronDown, Clock3, Download, FileSpreadsheet, FileText, Inbox, IndianRupee, Loader2, Printer, RefreshCw,
+    Search, UsersRound,
 } from 'lucide-react';
 
 import api from '../../services/api';
@@ -57,16 +57,20 @@ const formatDate = (value) => {
         : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
 
-const makeTrend = (rows) => {
+const makeTrend = (rows, length = 7) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const days = Array.from({ length: 7 }, (_, index) => {
+    const days = Array.from({ length }, (_, index) => {
         const date = new Date(today);
-        date.setDate(today.getDate() - (6 - index));
+        date.setDate(today.getDate() - (length - 1 - index));
 
         return {
             key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
-            label: date.toLocaleDateString('en-IN', { weekday: 'short' }),
+            // A week is labelled by weekday; a month by date, every few days so labels stay readable.
+            label: length <= 7
+                ? date.toLocaleDateString('en-IN', { weekday: 'short' })
+                : (index % 5 === 0 || index === length - 1 ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''),
+            title: date.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }),
             count: 0,
         };
     });
@@ -117,11 +121,12 @@ const Reports = () => {
     const formsStatus = useSelector(selectFormsStatus);
     const [reportState, setReportState] = useState({ formId: '', report: null, error: '' });
     const [exporting, setExporting] = useState('');
-    const [tab, setTab] = useState('overview');
+    const [range, setRange] = useState(7);
     const [refresh, setRefresh] = useState(0);
 
     const selectedFormId = searchParams.get('formId') ?? '';
     const selectedForm = forms.find((form) => String(form.id) === selectedFormId);
+    const setTab = (key) => setSearchParams({ formId: selectedFormId, tab: key }, { replace: true });
 
     useEffect(() => {
         dispatch(fetchFormsList())
@@ -168,7 +173,7 @@ const Reports = () => {
     const reportError = reportState.formId === selectedFormId ? reportState.error : '';
     const reportLoading = Boolean(selectedForm && reportState.formId !== selectedFormId);
     const submissions = report?.data ?? EMPTY_SUBMISSIONS;
-    const trend = useMemo(() => makeTrend(submissions), [submissions]);
+    const trend = useMemo(() => makeTrend(submissions, range), [submissions, range]);
     const entries = useMemo(() => entryStats(submissions), [submissions]);
     const total = report?.meta?.total ?? Number(selectedForm?.submission_count ?? 0);
     const paid = submissions.filter((row) => row.payment_status === 'paid');
@@ -186,7 +191,18 @@ const Reports = () => {
     const takesPayment =
         (selectedForm?.payment_mode && selectedForm.payment_mode !== 'none') ||
         submissions.some((row) => Number(row.amount) > 0);
+    const tabs = [
+        ['overview', 'Overview'],
+        ['insights', 'Answer insights'],
+        ...(takesPayment ? [['payments', 'Payments']] : []),
+        ...(selectedForm?.is_sport ? [['results', 'Results']] : []),
+    ];
+    const requestedTab = searchParams.get('tab');
+    const tab = tabs.some(([key]) => key === requestedTab) ? requestedTab : 'overview';
+    // Registrations that were started but not paid for: the thing an organiser most wants to chase.
+    const unpaid = (paymentCounts.pending ?? 0) + (paymentCounts.abandoned ?? 0) + (paymentCounts.failed ?? 0);
     const maxTrend = Math.max(1, ...trend.map((day) => day.count));
+    const inRange = trend.reduce((sum, day) => sum + day.count, 0);
     const maxPayment = Math.max(1, ...Object.values(paymentCounts));
     const latest = submissions.slice(0, 6);
 
@@ -246,51 +262,22 @@ const Reports = () => {
 
     return (
         <div className="max-w-[1400px] mx-auto space-y-6 pb-12">
-            <header
-                className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-sm"
-                style={{ background: 'linear-gradient(120deg, #111827 0%, #1f2937 58%, #7c2d12 100%)' }}
-            >
-                <div className="absolute -right-10 -top-16 h-64 w-64 rounded-full bg-orange-500/20 blur-3xl" />
-                <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="min-w-0 w-full">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-orange-100">
-                            <BarChart3 className="h-3.5 w-3.5" />
-                            Reports &amp; exports
-                        </div>
-                        <h1 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight">Your event, at a glance.</h1>
-                        <p className="mt-2 max-w-xl text-sm leading-6 text-gray-300">
-                            See registration, payment and category trends, then export a clean report for your team.
-                        </p>
+            <header className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-regx-orange">
+                        <BarChart3 className="h-3.5 w-3.5" /> Reports &amp; exports
                     </div>
-
-                    <div className="w-full min-w-0">
-                        <label htmlFor="report-form" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-300">
-                            Report for
-                        </label>
-                        <select
-                            id="report-form"
-                            value={selectedFormId}
-                            disabled={formsStatus === 'loading' || forms.length === 0}
-                            onChange={(event) => setSearchParams(
-                                event.target.value ? { formId: event.target.value } : {},
-                                { replace: true }
-                            )}
-                            className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-3 text-sm text-white outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-400/30 disabled:opacity-60 [&>option]:text-gray-900"
-                        >
-                            {formsStatus === 'loading' && <option value="">Loading forms…</option>}
-                            {forms.map((form) => (
-                                <option key={form.id} value={form.id}>
-                                    {form.event_name ? `${form.event_name} · ` : ''}{form.name}
-                                </option>
-                            ))}
-                        </select>
-                        {selectedForm && (
-                            <div className="mt-2 flex items-center justify-between gap-3 text-xs text-gray-300">
-                                <span className="truncate">{selectedForm.event_name || 'Standalone form'}</span>
-                                <span className="shrink-0 rounded-full bg-white/10 px-2 py-1 capitalize">{selectedForm.status}</span>
-                            </div>
-                        )}
-                    </div>
+                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900">How is your event doing?</h1>
+                    <p className="mt-1 text-sm text-gray-500">Registrations, payments and categories, plus downloads for your team.</p>
+                </div>
+                <div className="w-full sm:w-80 shrink-0">
+                    <p className="mb-1.5 text-xs font-semibold text-gray-500">Choose a form</p>
+                    <FormPicker
+                        forms={forms}
+                        loading={formsStatus === 'loading'}
+                        selected={selectedForm}
+                        onPick={(id) => setSearchParams({ formId: String(id) }, { replace: true })}
+                    />
                 </div>
             </header>
 
@@ -321,71 +308,31 @@ const Reports = () => {
                                 {report?.meta?.capped && ' · report data capped at 5,000'}
                             </p>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => runExport('excel')}
-                                disabled={!report || reportLoading || Boolean(exporting)}
-                                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-green-300 hover:text-green-700 disabled:opacity-50"
-                            >
-                                {exporting === 'excel' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
-                                Excel
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => runExport('pdf')}
-                                disabled={!report || reportLoading || Boolean(exporting)}
-                                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-red-300 hover:text-red-700 disabled:opacity-50"
-                            >
-                                {exporting === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-                                Full report PDF
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => runExport('print')}
-                                disabled={!report || reportLoading || Boolean(exporting)}
-                                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-gray-400 disabled:opacity-50"
-                            >
-                                {exporting === 'print' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
-                                Print
-                            </button>
-                            {selectedForm.is_sport && (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={() => runExport('categories')}
-                                        disabled={!report || reportLoading || Boolean(exporting)}
-                                        className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-orange-300 hover:text-regx-orange disabled:opacity-50"
-                                    >
-                                        {exporting === 'categories' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowDownToLine className="h-4 w-4" />}
-                                        Categories
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => runExport('weighin')}
-                                        disabled={!report || reportLoading || Boolean(exporting)}
-                                        className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-orange-300 hover:text-regx-orange disabled:opacity-50"
-                                    >
-                                        {exporting === 'weighin' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
-                                        Weigh-in sheet
-                                    </button>
-                                </>
-                            )}
-                        </div>
+                        <DownloadMenu
+                            disabled={!report || reportLoading}
+                            busy={exporting}
+                            onPick={runExport}
+                            items={[
+                                ['excel', FileSpreadsheet, 'Excel spreadsheet', 'Everyone whose fee is settled, ready to sort and filter'],
+                                ['pdf', FileText, 'Full report (PDF)', 'Summary, payments and entries to share with your team'],
+                                ['print', Printer, 'Print registrations', 'A printable list of everyone who registered'],
+                                ...(selectedForm.is_sport ? [
+                                    ['categories', ArrowDownToLine, 'Category list', 'Entries grouped by category'],
+                                    ['weighin', Printer, 'Weigh-in sheet', 'A sheet to tick off players at weigh-in'],
+                                ] : []),
+                            ]}
+                        />
                     </div>
 
-                    <div className="flex gap-1 border-b border-gray-200">
-                        {[
-                            ['overview', 'Overview'],
-                            ['insights', 'Answer insights'],
-                            ...(takesPayment ? [['payments', 'Payments']] : []),
-                            ...(selectedForm.is_sport ? [['results', 'Results']] : []),
-                        ].map(([key, label]) => (
+                    <div className="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
+                        {tabs.map(([key, label]) => (
                             <button
                                 key={key}
                                 type="button"
+                                role="tab"
+                                aria-selected={tab === key}
                                 onClick={() => setTab(key)}
-                                className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+                                className={`shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
                                     tab === key ? 'border-regx-orange text-regx-orange' : 'border-transparent text-gray-500 hover:text-gray-800'
                                 }`}
                             >
@@ -435,11 +382,26 @@ const Reports = () => {
                                         </div>
                                     )}
 
+                                    {takesPayment && unpaid > 0 && (
+                                        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                            <div className="flex items-start gap-3">
+                                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                                                <div>
+                                                    <p className="text-sm font-semibold text-amber-900">{unpaid.toLocaleString('en-IN')} {unpaid === 1 ? 'registration has' : 'registrations have'} not been paid</p>
+                                                    <p className="text-xs text-amber-800">They started registering but payment is pending, abandoned or failed.</p>
+                                                </div>
+                                            </div>
+                                            <button type="button" onClick={() => setTab('payments')} className="shrink-0 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+                                                See who has not paid
+                                            </button>
+                                        </div>
+                                    )}
+
                                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                                         <MetricCard label="Registrations" value={total.toLocaleString('en-IN')} hint="All submitted entries" icon={UsersRound} tone="orange" />
-                                        <MetricCard label="Paid registrations" value={paid.length.toLocaleString('en-IN')} hint={`${submissions.length ? Math.round((paid.length / submissions.length) * 100) : 0}% of loaded registrations`} icon={CheckCircle2} tone="green" />
-                                        <MetricCard label="Collected" value={money(collected, paid[0]?.currency)} hint="From paid registrations" icon={IndianRupee} tone="blue" />
-                                        <MetricCard label="Category entries" value={entries.total.toLocaleString('en-IN')} hint="Players / categories entered" icon={BarChart3} tone="violet" />
+                                        <MetricCard label="Paid registrations" value={paid.length.toLocaleString('en-IN')} hint={`${submissions.length ? Math.round((paid.length / submissions.length) * 100) : 0}% of all registrations`} icon={CheckCircle2} tone="green" />
+                                        <MetricCard label="Collected" value={money(collected, paid[0]?.currency)} hint="Total received so far" icon={IndianRupee} tone="blue" />
+                                        <MetricCard label="Category entries" value={entries.total.toLocaleString('en-IN')} hint="Players entered across categories" icon={BarChart3} tone="violet" />
                                     </div>
 
                                     <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
@@ -447,22 +409,28 @@ const Reports = () => {
                                             <div className="flex items-start justify-between gap-3">
                                                 <div>
                                                     <h3 className="font-semibold text-gray-900">Registration activity</h3>
-                                                    <p className="mt-1 text-xs text-gray-500">Daily sign-ups · last 7 days</p>
+                                                    <p className="mt-1 text-xs text-gray-500">{inRange.toLocaleString('en-IN')} sign-ups in the last {range} days</p>
                                                 </div>
-                                                <span className="rounded-lg bg-orange-50 p-2 text-regx-orange"><CalendarDays className="h-4 w-4" /></span>
+                                                <div className="inline-flex rounded-lg bg-gray-100 p-0.5 text-xs font-semibold" role="group" aria-label="Chart period">
+                                                    {[7, 30].map((days) => (
+                                                        <button key={days} type="button" onClick={() => setRange(days)} aria-pressed={range === days} className={`rounded-md px-3 py-1.5 ${range === days ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}>
+                                                            {days} days
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                            <div className="mt-6 flex h-44 items-end gap-2 sm:gap-4">
+                                            <div className={`mt-6 flex h-44 items-end ${range > 7 ? 'gap-0.5' : 'gap-2 sm:gap-4'}`}>
                                                 {trend.map((day) => (
                                                     <div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                                                        <span className="text-[11px] font-medium tabular-nums text-gray-500">{day.count || ''}</span>
+                                                        <span className="text-[11px] font-medium tabular-nums text-gray-500">{range <= 7 ? day.count || '' : ''}</span>
                                                         <div className="flex h-32 w-full items-end rounded-t-md bg-gray-50">
                                                             <div
                                                                 className="w-full rounded-t-md bg-gradient-to-t from-orange-500 to-amber-400 transition-all"
                                                                 style={{ height: `${day.count ? Math.max(8, (day.count / maxTrend) * 100) : 0}%` }}
-                                                                title={`${day.count} registrations`}
+                                                                title={`${day.title}: ${day.count} ${day.count === 1 ? 'registration' : 'registrations'}`}
                                                             />
                                                         </div>
-                                                        <span className="text-[11px] text-gray-400">{day.label}</span>
+                                                        <span className="h-4 whitespace-nowrap text-[10px] text-gray-400">{day.label}</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -548,7 +516,10 @@ const Reports = () => {
                                                                 <p className="mt-0.5 truncate text-[11px] text-gray-400">{row.email || row.reference} · {formatDate(row.created_at)}</p>
                                                             </div>
                                                             <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                                                                row.payment_status === 'paid' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
+                                                                row.payment_status === 'paid' || row.payment_status === 'waived' ? 'bg-green-50 text-green-700'
+                                                                    : row.payment_status === 'failed' ? 'bg-red-50 text-red-700'
+                                                                        : row.payment_status === 'refunded' ? 'bg-gray-100 text-gray-600'
+                                                                            : 'bg-amber-50 text-amber-700'
                                                             }`}>
                                                                 {statusLabel(row.payment_status)}
                                                             </span>
@@ -560,7 +531,7 @@ const Reports = () => {
                                     </div>
 
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-gray-400">
-                                        <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> Report data refreshes each time you open or change forms.</span>
+                                        <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> This report refreshes each time you open it or switch forms.</span>
                                         <span>{submissions.length.toLocaleString('en-IN')} rows loaded</span>
                                     </div>
                                 </>
@@ -573,6 +544,153 @@ const Reports = () => {
                     Could not load your forms. Refresh the page to try again.
                 </div>
             ) : null}
+        </div>
+    );
+};
+
+/** A searchable list of the organiser's forms, in place of a long plain dropdown. */
+const FormPicker = ({ forms, selected, loading, onPick }) => {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const box = useRef(null);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const close = (event) => {
+            if (event.type === 'keydown' ? event.key === 'Escape' : !box.current?.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open]);
+
+    const needle = query.trim().toLowerCase();
+    const matches = forms.filter((form) => !needle
+        || `${form.name} ${form.event_name ?? ''}`.toLowerCase().includes(needle));
+
+    const pick = (form) => {
+        setOpen(false);
+        setQuery('');
+        onPick(form.id);
+    };
+
+    return (
+        <div ref={box} className="relative">
+            <button
+                type="button"
+                onClick={() => setOpen((value) => !value)}
+                disabled={loading || forms.length === 0}
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-left text-sm outline-none hover:border-gray-400 focus:border-regx-orange focus:ring-2 focus:ring-orange-200 disabled:opacity-60"
+            >
+                <span className="min-w-0">
+                    {loading ? <span className="text-gray-400">Loading forms…</span> : selected ? (
+                        <>
+                            <span className="block truncate font-semibold text-gray-900">{selected.name}</span>
+                            <span className="block truncate text-xs text-gray-500">{selected.event_name || 'Standalone form'}</span>
+                        </>
+                    ) : <span className="text-gray-400">Select a form</span>}
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+            </button>
+
+            {open && (
+                <div className="absolute right-0 z-30 mt-2 w-full min-w-[20rem] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+                    <label className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5">
+                        <Search className="h-4 w-4 text-gray-400" />
+                        <input
+                            autoFocus
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            onKeyDown={(event) => { if (event.key === 'Enter' && matches[0]) { event.preventDefault(); pick(matches[0]); } }}
+                            placeholder="Search forms or events"
+                            aria-label="Search forms"
+                            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                        />
+                    </label>
+                    <ul role="listbox" className="max-h-72 overflow-y-auto py-1">
+                        {matches.length === 0 ? (
+                            <li className="px-4 py-6 text-center text-sm text-gray-400">No form matches “{query}”.</li>
+                        ) : matches.map((form) => {
+                            const active = selected?.id === form.id;
+
+                            return (
+                                <li key={form.id} role="option" aria-selected={active}>
+                                    <button type="button" onClick={() => pick(form)} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 ${active ? 'bg-orange-50/60' : ''}`}>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-sm font-semibold text-gray-900">{form.name}</span>
+                                            <span className="block truncate text-xs text-gray-500">
+                                                {form.event_name || 'Standalone form'} · {Number(form.submission_count ?? 0).toLocaleString('en-IN')} registrations
+                                            </span>
+                                        </span>
+                                        {active && <Check className="h-4 w-4 shrink-0 text-regx-orange" />}
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+};
+
+/** One "Download" button that opens a list of exports, each with a plain-language description. */
+const DownloadMenu = ({ items, onPick, busy, disabled }) => {
+    const [open, setOpen] = useState(false);
+    const box = useRef(null);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const close = (event) => {
+            if (event.type === 'keydown' ? event.key === 'Escape' : !box.current?.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open]);
+
+    return (
+        <div ref={box} className="relative">
+            <button
+                type="button"
+                onClick={() => setOpen((value) => !value)}
+                disabled={disabled}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                className="inline-flex items-center gap-2 rounded-lg bg-regx-orange px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+            >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {busy ? 'Preparing…' : 'Download'}
+                <ChevronDown className="h-4 w-4" />
+            </button>
+            {open && (
+                <div role="menu" className="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
+                    {items.map(([kind, Icon, label, hint]) => (
+                        <button
+                            key={kind}
+                            type="button"
+                            role="menuitem"
+                            disabled={Boolean(busy)}
+                            onClick={() => { setOpen(false); onPick(kind); }}
+                            className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-gray-50 disabled:opacity-50"
+                        >
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
+                            <span>
+                                <span className="block text-sm font-semibold text-gray-900">{label}</span>
+                                <span className="block text-xs text-gray-500">{hint}</span>
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
         </div>
     );
 };

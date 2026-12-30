@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { ChevronRight, SkipForward, Trophy } from 'lucide-react';
+import { HoldDisplay } from './HoldBadge';
 import { initials } from './boardStyle';
 
 /**
@@ -290,7 +291,7 @@ const FullScreen = ({ data, table, match, next, queue, theme, nextLabel, updated
                     <p className="text-[10px] tracking-[0.2em] text-gray-500 truncate">{upper(data?.form?.name)}</p>
                 </div>
                 <span className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-600 text-[11px] font-bold tracking-wide shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> {error ? 'RECONNECTING' : 'LIVE'}
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> {table.holdText ? 'PAUSED' : error ? 'RECONNECTING' : 'LIVE'}
                 </span>
             </header>
 
@@ -304,7 +305,7 @@ const FullScreen = ({ data, table, match, next, queue, theme, nextLabel, updated
                 </div>
 
                 <div className="flex-1 flex items-center px-4 sm:px-10 py-8">
-                    {table.justWon ? (
+                    {table.holdText ? <HoldDisplay text={table.holdText} /> : table.justWon ? (
                         <div className="w-full text-center">
                             <span className="inline-flex items-center gap-2 rounded-full px-4 py-1 text-sm sm:text-base font-black tracking-widest text-gray-900" style={{ background: theme.hi }}>
                                 <Trophy className="w-5 h-5" /> WINNER
@@ -333,7 +334,7 @@ const FullScreen = ({ data, table, match, next, queue, theme, nextLabel, updated
                     )}
                 </div>
 
-                {nextLabel && (
+                {!table.holdText && nextLabel && (
                     <section className="border-t border-white/10 bg-[#0b0f16] px-4 sm:px-6 py-3">
                         <p className="text-[11px] font-bold tracking-widest text-gray-500 mb-2">{nextLabel}</p>
                         <ul className="grid gap-2 sm:grid-cols-3">
@@ -393,6 +394,16 @@ const TableScreen = ({ data, tableNo, showtype, view, color, pos, updatedAt, err
             <p className="fixed bottom-4 left-4 rounded bg-black/70 px-3 py-1.5 text-xs text-gray-300">{message}</p>
         ) : (
             <div className="min-h-screen bg-[#05070b] grid place-items-center text-gray-400 text-lg px-6 text-center">{message}</div>
+        );
+    }
+
+    if (live && table.holdText) {
+        return (
+            <div className="fixed inset-0 grid place-content-center text-center text-white drop-shadow-lg">
+                <h1 className="text-3xl font-black">TABLE {table.table}</h1>
+                <p className="mt-2 font-bold">{table.category} {table.match?.round}</p>
+                <HoldDisplay text={table.holdText} />
+            </div>
         );
     }
 

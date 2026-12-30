@@ -13,6 +13,7 @@ import ProductFeatureShowcase from '../components/ProductFeatureShowcase';
 import FAQs from '../components/FAQs';
 import PlatformCapabilities from '../components/PlatformCapabilities';
 import { FAQ_ITEMS } from '../components/faqItems';
+import Promotions from '../../shared/Promotions';
 import { ShieldCheck, Trophy, Landmark, GraduationCap, Medal } from 'lucide-react';
 
 const siteUrl = 'https://regx.techcov.in/';
@@ -103,6 +104,7 @@ const Home = () => {
                     </script>
                 ))}
             </Helmet>
+            <Promotions placement="landing" />
             <Hero />
             {/* Trust Section */}
             <section className="border-y border-regx-line bg-white py-7">
