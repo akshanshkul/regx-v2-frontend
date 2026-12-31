@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Loader2, Trophy, WifiOff } from 'lucide-react';
 import api from '../services/api';
+import useVisibleInterval from '../hooks/useVisibleInterval';
 import { useRefreshShortcut } from './useRefreshShortcut';
 
 const REFRESH_SECONDS = 60;
@@ -38,9 +39,8 @@ const ResultsScreen = () => {
 
     useEffect(() => {
         load();
-        const timer = setInterval(load, REFRESH_SECONDS * 1000);
-        return () => clearInterval(timer);
     }, [load]);
+    useVisibleInterval(load, REFRESH_SECONDS);
 
     const standings = state.data?.standings ?? [];
     const pages = Math.max(1, Math.ceil(standings.length / PER_PAGE));

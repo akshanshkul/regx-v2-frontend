@@ -44,7 +44,7 @@ const DashboardLayout = () => {
     if (accountId && workspace.account.restricted) return <StaffWorkspace workspace={workspace} />;
 
     return (
-        <div className="min-h-screen bg-gray-50 flex">
+        <div className="min-h-screen bg-gray-50 has-[[data-white-page]]:bg-white flex">
             <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
             
             <div className="flex-1 lg:ml-64 flex flex-col min-w-0 min-h-screen transition-all">

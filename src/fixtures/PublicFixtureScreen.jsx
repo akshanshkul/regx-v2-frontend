@@ -10,6 +10,7 @@ import ResultsScreen from './ResultsScreen';
 import { CalendarDays, MapPin, UserRound, ChevronRight, Loader2, SkipForward, Trophy, WifiOff } from 'lucide-react';
 import { STATUSES, accentFor, arenaHue, initials } from './boardStyle';
 import api from '../services/api';
+import useVisibleInterval from '../hooks/useVisibleInterval';
 import { useRefreshShortcut } from './useRefreshShortcut';
 
 /**
@@ -49,14 +50,21 @@ const StatusPill = ({ status }) => {
     );
 };
 
-/** A player's portrait spot. A photograph goes here when there is one. */
-const Portrait = ({ name, size = 'sm', large = false }) => (
-    <div
-        className={`${large ? 'size-[clamp(3rem,min(16cqw,17dvh),12rem)] text-[clamp(0.875rem,min(4.5cqw,5dvh),3.5rem)]' : size === 'sm' ? 'w-9 h-9 text-[11px]' : 'w-12 h-12 text-sm'} rounded-lg shrink-0 grid place-items-center font-bold text-white/90 bg-white/10 ring-1 ring-white/10`}
-    >
-        {initials(name)}
-    </div>
-);
+/** A player's portrait spot: their photograph when there is one, otherwise their initials. */
+const Portrait = ({ name, photo, size = 'sm', large = false }) => {
+    // A photo that fails to load (an expired link) falls back to the initials.
+    const [failed, setFailed] = React.useState(false);
+    React.useEffect(() => setFailed(false), [photo]);
+    return (
+        <div
+            className={`${large ? 'size-[clamp(3rem,min(16cqw,17dvh),12rem)] text-[clamp(0.875rem,min(4.5cqw,5dvh),3.5rem)]' : size === 'sm' ? 'w-9 h-9 text-[11px]' : 'w-12 h-12 text-sm'} rounded-lg shrink-0 grid place-items-center overflow-hidden font-bold text-white/90 bg-white/10 ring-1 ring-white/10`}
+        >
+            {photo && !failed
+                ? <img src={photo} alt="" className="w-full h-full object-cover" onError={() => setFailed(true)} />
+                : initials(name)}
+        </div>
+    );
+};
 
 /** "T3" — which table a match is called to. */
 const TableBadge = ({ table, large = false }) =>
@@ -203,9 +211,9 @@ const TableCard = ({ table, accent, showNext, arena, vertical }) => {
             <div className="duel relative grow min-h-[clamp(5rem,min(25cqw,22dvh),16rem)] py-3 bg-gradient-to-br from-white/[0.08] to-transparent flex items-center justify-center gap-3">
                 {match ? (
                     <>
-                        <Portrait name={match.player1?.name} large />
+                        <Portrait name={match.player1?.name} photo={match.player1?.photo} large />
                         <span className={`text-[clamp(0.75rem,3cqw,2rem)] font-black tracking-widest ${accent.text}`}>VS</span>
-                        <Portrait name={match.player2?.name} large />
+                        <Portrait name={match.player2?.name} photo={match.player2?.photo} large />
                         {!vertical && (
                             <>
                                 <p className="col-start-1"><span className="block"><Name player={match.player1} /></span></p>
@@ -317,9 +325,9 @@ const BoardCard = ({ board, accent, reconnecting }) => {
             <div className="duel relative h-20 sm:h-28 2xl:h-32 bg-gradient-to-br from-white/[0.08] to-transparent flex items-center justify-center gap-3">
                 {match ? (
                     <>
-                        <Portrait name={match.player1?.name} size="lg" />
+                        <Portrait name={match.player1?.name} photo={match.player1?.photo} size="lg" />
                         <span className={`text-xs font-black tracking-widest ${accent.text}`}>VS</span>
-                        <Portrait name={match.player2?.name} size="lg" />
+                        <Portrait name={match.player2?.name} photo={match.player2?.photo} size="lg" />
                     </>
                 ) : board.champion ? (
                     <div className="text-center">
@@ -521,10 +529,8 @@ const PublicFixtureScreen = () => {
     const interval = state.data?.tables?.holdEnabled
         ? Math.min(3, refreshSeconds)
         : state.error ? Math.min(5, refreshSeconds) : refreshSeconds;
-    useEffect(() => {
-        const timer = setInterval(load, interval * 1000);
-        return () => clearInterval(timer);
-    }, [load, interval]);
+    // A streamed scoreboard must keep up even where the browser calls it hidden.
+    useVisibleInterval(load, interval, showtype === 'livestream');
 
     const data = state.token === token ? state.data : null;
     const event = data?.event;

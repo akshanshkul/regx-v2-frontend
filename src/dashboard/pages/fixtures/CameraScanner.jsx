@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CameraOff, Flashlight, Loader2, RefreshCw, RotateCcw, X } from 'lucide-react';
 
-/** The same code seen again within this long is the camera re-reading it, not a new scan. */
+/** A code must be out of view this long before it counts as a new scan. */
 const REPEAT_MS = 4000;
 
 /** Errors that mean "this camera cannot be used" — so another one is tried. */
@@ -33,8 +33,9 @@ const messageFor = (name) =>
  * picker lets the desk choose.
  *
  * Uses ZXing, loaded only when the camera opens. While `paused` (a result
- * saving, a match to choose) codes are ignored, so one card held in view is
- * one scan. The camera needs a secure page — https, or localhost.
+ * saving, a match to choose) codes are ignored, and one card held in view is
+ * one scan however long that takes: otherwise it would go on to win the same
+ * player's next match by itself. The camera needs a secure page — https, or localhost.
  */
 const CameraScanner = ({ onCode, paused, onClose }) => {
     const video = useRef(null);
@@ -57,12 +58,19 @@ const CameraScanner = ({ onCode, paused, onClose }) => {
         let cancelled = false;
 
         const onResult = (result) => {
-            if (!result || pausedRef.current) return;
+            if (!result) return;
 
             const text = result.getText().trim();
             const now = Date.now();
 
-            if (!text || (text === lastSeen.current.text && now - lastSeen.current.at < REPEAT_MS)) return;
+            if (!text) return;
+
+            if (text === lastSeen.current.text && (pausedRef.current || now - lastSeen.current.at < REPEAT_MS)) {
+                lastSeen.current.at = now; // still in view
+                return;
+            }
+
+            if (pausedRef.current) return;
 
             lastSeen.current = { text, at: now };
             setFlash(true);

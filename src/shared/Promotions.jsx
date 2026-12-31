@@ -67,7 +67,7 @@ export default function Promotions({ placement }) {
 
     useEffect(() => {
         let alive = true;
-        api.get('/app/promotions', { params: { platform: 'web', placement } })
+        api.get('/app/promotions', { params: { platform: 'web', placement }, background: true })
             .then((result) => {
                 if (!alive) return;
                 const list = (result?.data?.promotions || result?.promotions || []).filter((item) => !hidden(item));

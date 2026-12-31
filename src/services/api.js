@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { createQueue } from './pageFirst.js';
 
 export const MAINTENANCE_EVENT = 'regx:maintenance-mode';
 
@@ -36,9 +37,12 @@ export const setAccountId = (id) => {
     }
 };
 
-// Request interceptor
+const queue = createQueue();
+
+// Request interceptor. A request sent with { background: true } is one the page
+// can open without, and goes once the page has its own data.
 api.interceptors.request.use(
-    (config) => {
+    async (config) => {
         const token = localStorage.getItem('regx_token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
@@ -51,6 +55,8 @@ api.interceptors.request.use(
         if (config.data instanceof FormData) {
             delete config.headers['Content-Type'];
         }
+        if (config.background) await queue.turn();
+        else queue.started();
         return config;
     },
     (error) => {
@@ -61,9 +67,11 @@ api.interceptors.request.use(
 // Response interceptor
 api.interceptors.response.use(
     (response) => {
+        if (!response.config?.background) queue.finished();
         return response.data; // Return only data to make things simpler
     },
     (error) => {
+        if (!error.config?.background) queue.finished();
         const responseData = error.response?.data;
         const maintenanceResponse = error.response?.status === 503
             && (

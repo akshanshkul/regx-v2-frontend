@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Flag, Loader2, Minus, Plus, RefreshCw, SkipForward, Trophy, WifiOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
+import useVisibleInterval from '../hooks/useVisibleInterval';
 import { useRefreshShortcut } from './useRefreshShortcut';
 
 const REFRESH_SECONDS = 6;
@@ -58,9 +59,9 @@ const RefereeScreen = () => {
 
     useEffect(() => {
         load();
-        const timer = setInterval(load, REFRESH_SECONDS * 1000);
-        return () => { clearInterval(timer); cancelPoll(); };
+        return cancelPoll;
     }, [load]);
+    useVisibleInterval(load, REFRESH_SECONDS);
 
     useEffect(() => {
         document.title = table ? `Referee · Table ${table}` : 'Referee';

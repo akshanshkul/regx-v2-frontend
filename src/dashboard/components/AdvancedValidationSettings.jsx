@@ -25,6 +25,7 @@ const initialConfig = {
     extraFields: [],
     successPath: 'data.verified',
     failureMessage: '',
+    failureUrl: '',
     headers: [],
     mapping: [],
     photoHosts: [],
@@ -331,6 +332,20 @@ const AdvancedValidationSettings = ({ formId, schema }) => {
                         <span className="mt-1 block text-xs text-gray-500">
                             Participants see this when your API does not approve their key. Leave it blank for the standard message.
                             If your API is not working, they are asked to try again later instead.
+                        </span>
+                    </label>
+                    <label className="block sm:col-span-2">
+                        <span className="mb-1 block text-sm font-medium text-gray-700">Link when verification fails</span>
+                        <input
+                            type="url"
+                            value={config.failureUrl}
+                            onChange={(event) => patch({ failureUrl: event.target.value })}
+                            placeholder="https://example.com/register"
+                            maxLength={2048}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        />
+                        <span className="mt-1 block text-xs text-gray-500">
+                            Shown as a button under that message, for example the page where they can register or find their ID. Leave it blank to show no button.
                         </span>
                     </label>
                 </div>

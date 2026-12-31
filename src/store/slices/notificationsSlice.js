@@ -21,7 +21,7 @@ export const fetchUnreadCount = createAsyncThunk(
     'notifications/unread',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await api.get('/notifications/unread-count');
+            const response = await api.get('/notifications/unread-count', { background: true });
             return response.unread ?? 0;
         } catch (error) {
             return rejectWithValue(message(error, 'Could not check notifications'));

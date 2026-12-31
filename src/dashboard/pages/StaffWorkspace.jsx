@@ -6,8 +6,45 @@ import AccountSwitcher from '../components/AccountSwitcher';
 
 const control = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm';
 
+/** Moves a player to another category: the lists they entered, with the options each column offers. */
+function CategoryEditor({ entries, values, onChange }) {
+    return entries.map((entry) => (
+        <fieldset key={entry.key} className="w-full mt-1">
+            <legend className="text-xs font-semibold text-gray-600 mb-1">{entry.label}</legend>
+            {(values[entry.key] ?? []).map((row, index) => (
+                <div key={index} className="flex flex-wrap gap-2 mb-2">
+                    {entry.columns.map((column) => {
+                        const options = (column.options ?? []).filter(option =>
+                            !column.dependsOn || String(option.parentValue ?? '') === String(row[column.dependsOn] ?? ''));
+                        const change = (value) => onChange({
+                            ...values,
+                            [entry.key]: values[entry.key].map((item, i) => i !== index ? item : {
+                                ...item,
+                                [column.key]: value,
+                                // A column that depends on this one starts again.
+                                ...Object.fromEntries(entry.columns.filter(c => c.dependsOn === column.key).map(c => [c.key, ''])),
+                            }),
+                        });
+                        return column.type === 'select' ? (
+                            <select key={column.key} aria-label={column.label} className={control} value={row[column.key] ?? ''} onChange={e => change(e.target.value)}>
+                                <option value="">{column.label}</option>
+                                {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                        ) : (
+                            <input key={column.key} aria-label={column.label} placeholder={column.label} className={control}
+                                value={row[column.key] ?? ''} onChange={e => change(e.target.value)} />
+                        );
+                    })}
+                </div>
+            ))}
+        </fieldset>
+    ));
+}
+
 function Participant({ formId, row }) {
     const [weight, setWeight] = useState(row.weight ?? '');
+    const [categories, setCategories] = useState(() =>
+        Object.fromEntries((row.entries ?? []).map(entry => [entry.key, entry.values ?? []])));
     const [present, setPresent] = useState(row.present);
     const [busy, setBusy] = useState(false);
     const path = `/forms/${formId}/submissions/${row.id}`;
@@ -16,7 +53,7 @@ function Participant({ formId, row }) {
         setBusy(true);
         try {
             const result = weighing
-                ? await api.put(`${path}/weigh-in`, { weight })
+                ? await api.put(`${path}/weigh-in`, row.entries ? { weight, categoryEntries: categories } : { weight })
                 : await api.post(`${path}/attendance`, { present: !present });
             if (weighing) setWeight(result.data.weighIn.kg);
             else setPresent(Boolean(result.data.attendance.at));
@@ -38,12 +75,17 @@ function Participant({ formId, row }) {
                 {row.payment && <p className="text-sm mt-1">Payment · {row.payment.currency} {row.payment.amount} · {row.payment.status} {row.payment.method}</p>}
             </div>
             {'weight' in row && (
-                <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); save(true); }}>
+                <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); save(true); }}>
                     <input aria-label={`Weight in kg for ${row.reference}`} className={control + ' w-24'} type="number"
                         min="0.1" max="500" step="0.01" required value={weight} disabled={busy}
                         onChange={e => setWeight(e.target.value)} />
                     <span className="text-sm">kg</span>
                     <button disabled={busy} className="rounded-lg bg-regx-orange text-white px-3 py-2 text-sm disabled:opacity-50">Save</button>
+                    {row.entries?.length > 0 && (
+                        <div className="basis-full">
+                            <CategoryEditor entries={row.entries} values={categories} onChange={setCategories} />
+                        </div>
+                    )}
                 </form>
             )}
             {'present' in row && (
@@ -96,7 +138,7 @@ export default function StaffWorkspace({ workspace }) {
     const [formId, setFormId] = useState(forms.length === 1 ? forms[0].id : '');
     return (
         <main className="min-h-screen bg-gray-50 text-gray-900">
-            <div className="max-w-5xl mx-auto px-4 py-8">
+            <div className="max-w-8xl mx-auto px-4 py-8">
                 <div className="flex justify-between items-center flex-wrap gap-3 mb-6">
                     <h1 className="text-2xl font-bold">My assigned forms</h1>
                     <AccountSwitcher />

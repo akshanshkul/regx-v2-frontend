@@ -13,19 +13,12 @@ import {
     mergeImportAnswers,
     SKIP,
 } from './importRegistrationsUtils';
+import { readSheet } from '../utils/readSheet';
 
 const PLAYER_NAME_KEYS = new Set([
     'name', 'fullname', 'playername', 'playerfullname', 'athletename', 'athletefullname',
     'participantname', 'nameofplayer', 'nameofathlete', 'nameofparticipant',
 ]);
-
-/** A spreadsheet cell as plain text (ExcelJS gives rich values for some cells). */
-const cellText = (value) => {
-    if (value === null || value === undefined) return '';
-    if (value instanceof Date) return value.toISOString().slice(0, 10);
-    if (typeof value === 'object') return String(value.text ?? value.result ?? value.richText?.map((r) => r.text).join('') ?? '');
-    return String(value).trim();
-};
 
 const ImportRowEditor = ({ schema, answers, onChange }) => {
     const state = useMemo(() => evaluate(schema, answers), [schema, answers]);
@@ -110,80 +103,9 @@ const ImportRegistrations = ({ formId, onClose, onImported }) => {
         setBusy('template');
 
         try {
-            const ExcelJS = (await import('exceljs')).default;
-            const book = new ExcelJS.Workbook();
-            const worksheet = book.addWorksheet('Registrations');
-            const headers = targets.map((target) => target.label);
+            const { headers, rows } = await readSheet(file);
 
-            worksheet.columns = headers.map((header) => ({
-                width: Math.min(Math.max(header.length + 4, 16), 36),
-            }));
-            worksheet.addRow(headers);
-            worksheet.views = [{ state: 'frozen', ySplit: 1 }];
-            worksheet.autoFilter = {
-                from: { row: 1, column: 1 },
-                to: { row: 1, column: headers.length },
-            };
-            const headerRow = worksheet.getRow(1);
-            headerRow.font = { bold: true, color: { argb: 'FF1F2937' } };
-            headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7F5EB' } };
-
-            const buffer = await book.xlsx.writeBuffer();
-            const url = URL.createObjectURL(new Blob([buffer], {
-                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'registrations-template.xlsx';
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch {
-            toast.error('Could not create the Excel template.');
-        } finally {
-            setBusy(null);
-        }
-    };
-
-    const clearValidation = () => {
-        setReport(null);
-        setFixingRows(false);
-        setOpenCorrectionRows({});
-        setCorrectedRows({});
-        setDirtyCorrectionRows({});
-        setCorrectionsDirty(false);
-    };
-
-    const resetFixes = () => {
-        clearValidation();
-        setMergedRows({});
-    };
-
-    const readFile = async (file) => {
-        if (!file) return;
-        setBusy('read');
-        resetFixes();
-
-        try {
-            const ExcelJS = (await import('exceljs')).default;
-            const book = new ExcelJS.Workbook();
-            const buffer = await file.arrayBuffer();
-
-            if (file.name.toLowerCase().endsWith('.csv')) {
-                await book.csv.read(new Blob([buffer]).stream());
-            } else {
-                await book.xlsx.load(buffer);
-            }
-
-            const ws = book.worksheets[0];
-            const all = [];
-            ws.eachRow({ includeEmpty: false }, (row) => all.push(row.values.slice(1).map(cellText)));
-
-            const [headers = [], ...rows] = all;
-            const filled = rows.filter((r) => r.some((c) => c !== ''));
-
-            setSheet({ name: file.name, headers, rows: filled });
+            setSheet({ name: file.name, headers, rows });
 
             // Match numbered category groups exactly; legacy category headers still map to group 1.
             setMapping(guessImportMapping(headers, targets));

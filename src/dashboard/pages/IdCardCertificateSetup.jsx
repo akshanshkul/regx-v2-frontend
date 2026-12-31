@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft, Loader2, Save, Upload, Plus, Trash2, Type, AlignLeft,
@@ -131,6 +131,41 @@ const displayPreviewValue = (variable, data) => {
     return variable.label || variable.var_key;
 };
 
+/**
+ * The layout as the server keeps it. The kind and the code's size travel in
+ * options, which is where the certificate service keeps anything that is not
+ * one of its own columns.
+ */
+const toPayload = (variables) => variables.map((variable, index) => {
+    const {
+        placementId, kind, w, h, fit, payloadMode, payload, sourceKey,
+        qrLevel, symbology, showText, fallback, ...v
+    } = variable;
+
+    return {
+        ...v,
+        order_index: index,
+        options: {
+            kind,
+            placement_id: placementId,
+            ...(kind === 'image' ? { fit } : {}),
+            // Printed when the recipient has no value for this field.
+            ...(kind === 'text' && fallback.trim() ? { fallback: fallback.trim() } : {}),
+            ...(kind === 'qrcode' || kind === 'barcode'
+                ? {
+                    payload_mode: payloadMode,
+                    payload,
+                    source_key: sourceKey,
+                    level: qrLevel,
+                    symbology,
+                    show_text: showText,
+                }
+                : {}),
+            ...(kind !== 'text' ? { w, h } : {}),
+        },
+    };
+});
+
 const IdCardCertificateSetup = () => {
     const { collectionId } = useRouteIds();
     const navigate = useNavigate();
@@ -192,6 +227,9 @@ const IdCardCertificateSetup = () => {
     const [uploading, setUploading] = useState(false);
 
     const canvas = useRef(null);
+    // What the server holds, as opposed to what is on screen.
+    const savedLayout = useRef([]);
+    const [removing, setRemoving] = useState(null);
     const dragging = useRef(null);
     const resizing = useRef(null);
 
@@ -202,7 +240,7 @@ const IdCardCertificateSetup = () => {
      * form. That is right almost always, and wrong exactly once: just after
      * somebody adds a question. Hence a button rather than doing it every time.
      */
-    const refreshKeys = async () => {
+    const refreshKeys = useCallback(async () => {
         setRefreshing(true);
 
         try {
@@ -218,7 +256,7 @@ const IdCardCertificateSetup = () => {
         } finally {
             setRefreshing(false);
         }
-    };
+    }, [collectionId]);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -241,36 +279,37 @@ const IdCardCertificateSetup = () => {
 
             if (setup.data?.page) setPage(setup.data.page);
 
-            setVariables(
-                (setup.data?.variables ?? []).map((v) => {
-                    const kind = v.options?.kind || 'text';
+            const placed = (setup.data?.variables ?? []).map((v) => {
+                const kind = v.options?.kind || 'text';
 
-                    return {
-                        placementId: v.options?.placement_id || `saved-${v.id ?? crypto.randomUUID()}`,
-                        var_key: v.var_key,
-                        label: v.label || v.var_key,
-                        x: Number(v.x) || 0,
-                        y: Number(v.y) || 0,
-                        font_size: Number(v.font_size) || 18,
-                        font_family: v.font_family || 'Arial',
-                        color: v.color || '#111827',
-                        align: v.align || 'left',
-                        kind,
-                        fit: v.options?.fit === 'cover' ? 'cover' : 'contain',
-                        payloadMode: v.options?.payload_mode === 'custom' ? 'custom' : 'field',
-                        payload: String(v.options?.payload ?? ''),
-                        sourceKey: v.options?.source_key || v.var_key,
-                        qrLevel: ['L', 'M', 'Q', 'H'].includes(v.options?.level) ? v.options.level : 'M',
-                        symbology: BARCODE_SYMBOLOGIES.some(([code]) => code === v.options?.symbology)
-                            ? v.options.symbology
-                            : 'C128',
-                        showText: Boolean(v.options?.show_text),
-                        fallback: String(v.options?.fallback ?? ''),
-                        w: Number(v.options?.w) || CODE_DEFAULTS[kind]?.w || CODE_DEFAULTS.qrcode.w,
-                        h: Number(v.options?.h) || CODE_DEFAULTS[kind]?.h || CODE_DEFAULTS.qrcode.h,
-                    };
-                })
-            );
+                return {
+                    placementId: v.options?.placement_id || `saved-${v.id ?? crypto.randomUUID()}`,
+                    var_key: v.var_key,
+                    label: v.label || v.var_key,
+                    x: Number(v.x) || 0,
+                    y: Number(v.y) || 0,
+                    font_size: Number(v.font_size) || 18,
+                    font_family: v.font_family || 'Arial',
+                    color: v.color || '#111827',
+                    align: v.align || 'left',
+                    kind,
+                    fit: v.options?.fit === 'cover' ? 'cover' : 'contain',
+                    payloadMode: v.options?.payload_mode === 'custom' ? 'custom' : 'field',
+                    payload: String(v.options?.payload ?? ''),
+                    sourceKey: v.options?.source_key || v.var_key,
+                    qrLevel: ['L', 'M', 'Q', 'H'].includes(v.options?.level) ? v.options.level : 'M',
+                    symbology: BARCODE_SYMBOLOGIES.some(([code]) => code === v.options?.symbology)
+                        ? v.options.symbology
+                        : 'C128',
+                    showText: Boolean(v.options?.show_text),
+                    fallback: String(v.options?.fallback ?? ''),
+                    w: Number(v.options?.w) || CODE_DEFAULTS[kind]?.w || CODE_DEFAULTS.qrcode.w,
+                    h: Number(v.options?.h) || CODE_DEFAULTS[kind]?.h || CODE_DEFAULTS.qrcode.h,
+                };
+            });
+
+            setVariables(placed);
+            savedLayout.current = toPayload(placed);
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Could not load this collection.');
         } finally {
@@ -307,12 +346,12 @@ const IdCardCertificateSetup = () => {
 
     // ------------------------------------------------------------- editing
 
-    const add = (key, label, kind = 'text') => {
-        const duplicateCount = variables.filter((v) => v.var_key === key).length;
+    const add = useCallback((key, label, kind = 'text') => {
         const placementId = crypto.randomUUID();
-        setVariables((current) => [
-            ...current,
-            {
+        setVariables((current) => {
+            const duplicateCount = current.filter((v) => v.var_key === key).length;
+
+            return [...current, {
                 placementId,
                 var_key: key,
                 label: label || key,
@@ -335,11 +374,11 @@ const IdCardCertificateSetup = () => {
                 fallback: '',
                 w: CODE_DEFAULTS[kind]?.w || CODE_DEFAULTS.qrcode.w,
                 h: CODE_DEFAULTS[kind]?.h || CODE_DEFAULTS.qrcode.h,
-            },
-        ]);
+            }];
+        });
 
         setSelected(placementId);
-    };
+    }, []);
 
     const duplicatePlacement = (variable) => {
         const placementId = crypto.randomUUID();
@@ -355,16 +394,40 @@ const IdCardCertificateSetup = () => {
         setSelected(placementId);
     };
 
-    const update = (placementId, patch) =>
-        setVariables((current) => current.map((v) => (v.placementId === placementId ? { ...v, ...patch } : v)));
+    const update = useCallback((placementId, patch) =>
+        setVariables((current) => current.map((v) => (v.placementId === placementId ? { ...v, ...patch } : v))), []);
 
-    const remove = (placementId) => {
+    /**
+     * Takes a field off for good. One that was saved is removed on the server
+     * straight away, so it cannot come back on the next visit; other changes
+     * on screen still wait for "Save layout".
+     */
+    const remove = useCallback(async (placementId) => {
+        const left = savedLayout.current.filter((v) => v.options.placement_id !== placementId);
+
+        if (left.length !== savedLayout.current.length) {
+            setRemoving(placementId);
+
+            try {
+                await api.put(`/certificates/${collectionId}/variables`, {
+                    variables: left.map((v, index) => ({ ...v, order_index: index })),
+                });
+                savedLayout.current = left;
+            } catch (error) {
+                toast.error(error?.response?.data?.message || 'Could not delete the field. It is still on the layout.');
+
+                return;
+            } finally {
+                setRemoving(null);
+            }
+        }
+
         setVariables((current) => current.filter((v) => v.placementId !== placementId));
+        setSelected((current) => (current === placementId ? null : current));
+        toast.success('Field deleted.');
+    }, [collectionId]);
 
-        if (selected === placementId) setSelected(null);
-    };
-
-    const startDrag = (variable) => (event) => {
+    const startDrag = useCallback((variable, event) => {
         event.preventDefault();
         const bounds = event.currentTarget.getBoundingClientRect();
         const anchorX = variable.kind === 'image'
@@ -380,9 +443,9 @@ const IdCardCertificateSetup = () => {
         };
         event.currentTarget.setPointerCapture(event.pointerId);
         setSelected(variable.placementId);
-    };
+    }, []);
 
-    const startResize = (variable) => (event) => {
+    const startResize = useCallback((variable, event) => {
         event.preventDefault();
         event.stopPropagation();
         const bounds = canvas.current?.getBoundingClientRect();
@@ -401,7 +464,7 @@ const IdCardCertificateSetup = () => {
         };
         event.currentTarget.setPointerCapture(event.pointerId);
         setSelected(variable.placementId);
-    };
+    }, []);
 
     const onMove = (event) => {
         if (!canvas.current) return;
@@ -475,41 +538,12 @@ const IdCardCertificateSetup = () => {
         setSaving(true);
 
         try {
+            const payload = toPayload(variables);
             const result = await api.put(`/certificates/${collectionId}/variables`, {
-                // The kind and the code's size travel in options, which is
-                // where the certificate service keeps anything that is not
-                // one of its own columns.
-                variables: variables.map((variable, index) => {
-                    const {
-                        placementId, kind, w, h, fit, payloadMode, payload, sourceKey,
-                        qrLevel, symbology, showText, fallback, ...v
-                    } = variable;
-
-                    return {
-                        ...v,
-                        order_index: index,
-                        options: {
-                            kind,
-                            placement_id: placementId,
-                            ...(kind === 'image' ? { fit } : {}),
-                            // Printed when the recipient has no value for this field.
-                            ...(kind === 'text' && fallback.trim() ? { fallback: fallback.trim() } : {}),
-                            ...(kind === 'qrcode' || kind === 'barcode'
-                                ? {
-                                    payload_mode: payloadMode,
-                                    payload,
-                                    source_key: sourceKey,
-                                    level: qrLevel,
-                                    symbology,
-                                    show_text: showText,
-                                }
-                                : {}),
-                            ...(kind !== 'text' ? { w, h } : {}),
-                        },
-                    };
-                }),
+                variables: payload,
             });
 
+            savedLayout.current = payload;
             toast.success(result.message || 'Layout saved.');
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Could not save the layout.');
@@ -527,15 +561,26 @@ const IdCardCertificateSetup = () => {
         body.append('template', file);
 
         try {
-            await api.post(`/certificates/${collectionId}/template`, body);
+            const result = await api.post(`/certificates/${collectionId}/template`, body);
+            const url = result.data?.template_path;
+
             toast.success('Template uploaded.');
-            load();
+
+            // Only the artwork changed. Reading everything again would lose
+            // any field that is placed but not saved yet.
+            if (url) setCollection((c) => ({ ...c, template_url: url }));
+            else load();
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Could not upload the template.');
         } finally {
             setUploading(false);
         }
     };
+
+    // One string, so the list of fields is redrawn when a field is added or
+    // removed and not on every step of a drag.
+    const usedNames = JSON.stringify([...new Set(variables.map((v) => v.var_key))].sort());
+    const usedKeys = useMemo(() => new Set(JSON.parse(usedNames)), [usedNames]);
 
     if (loading) {
         return (
@@ -638,7 +683,7 @@ const IdCardCertificateSetup = () => {
 
                     <button
                         onClick={saveLayout}
-                        disabled={saving}
+                        disabled={saving || removing !== null}
                         className="flex items-center gap-2 px-5 py-2 bg-regx-orange text-white rounded-lg text-sm font-medium hover:bg-orange-600 transition-colors disabled:opacity-50"
                     >
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -728,71 +773,14 @@ const IdCardCertificateSetup = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 {/* What can go on it */}
-                <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-sm p-4 h-fit">
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                        <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
-                            Fields you can place
-                        </p>
-
-                        <button
-                            type="button"
-                            onClick={refreshKeys}
-                            disabled={refreshing}
-                            title="Read the form again — use this after adding a question to it"
-                            className="p-1 rounded text-gray-400 hover:text-regx-orange disabled:opacity-40"
-                        >
-                            <RotateCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                        </button>
-                    </div>
-
-                    <p className="text-[11px] text-gray-500 mb-2">
-                        Click a field again to add another placement, then choose its type.
-                    </p>
-
-                    {dataKeys.length === 0 ? (
-                        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
-                            No data keys yet. Attach a form to this collection, or upload a sheet, and
-                            the answers become fields you can print.
-                        </p>
-                    ) : (
-                        <div className="space-y-1">
-                            {dataKeys.map((key) => (
-                                <KeyButton
-                                    key={key}
-                                    label={key}
-                                    used={variables.some((v) => v.var_key === key)}
-                                    title={variables.some((v) => v.var_key === key)
-                                        ? `Add another ${key} placement`
-                                        : `Add ${key}`}
-                                    onClick={() => add(key, key, imageKeys.includes(key) ? 'image' : 'text')}
-                                />
-                            ))}
-                        </div>
-                    )}
-
-                    <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mt-5 mb-2">
-                        Added when printed
-                    </p>
-
-                    <div className="space-y-1">
-                        {SERVICE_KEYS.map((item) => (
-                            <KeyButton
-                                key={item.key}
-                                label={item.label}
-                                used={variables.some((v) => v.var_key === item.key)}
-                                title={variables.some((v) => v.var_key === item.key)
-                                    ? `Add another ${item.label} placement`
-                                    : `Add ${item.label}`}
-                                onClick={() => add(item.key, item.label)}
-                            />
-                        ))}
-                    </div>
-
-                    <p className="text-[11px] text-gray-500 flex items-start gap-1.5 mt-4">
-                        <Info className="w-3.5 h-3.5 shrink-0 mt-px text-gray-400" />
-                        <span>These are generated for each card, but print only after you add and position them.</span>
-                    </p>
-                </div>
+                <FieldList
+                    dataKeys={dataKeys}
+                    imageKeys={imageKeys}
+                    usedKeys={usedKeys}
+                    refreshing={refreshing}
+                    onRefresh={refreshKeys}
+                    onAdd={add}
+                />
 
                 {/* The artwork */}
                 <div className="lg:col-span-6 bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
@@ -807,7 +795,7 @@ const IdCardCertificateSetup = () => {
                         style={{ aspectRatio: `${page.width} / ${page.height}` }}
                     >
                         {template ? (
-                            <img src={template} alt="" className="absolute inset-0 w-full h-full object-contain" />
+                            <img src={template} alt="" decoding="async" className="absolute inset-0 w-full h-full object-contain" />
                         ) : (
                             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
                                 <ImageIcon className="w-8 h-8 text-gray-300 mb-2" />
@@ -818,93 +806,19 @@ const IdCardCertificateSetup = () => {
                             </div>
                         )}
 
-                        {variables.map((v) => {
-                            const sample = previewData[v.var_key];
-                            const samplePhoto = v.kind === 'image' && sample?._type === 'image'
-                                ? sample
-                                : null;
-                            const previewFontSize = v.font_size * (25.4 / 72) * (previewWidth / Math.max(1, page.width));
-
-                            return (
-                                <div
-                                    key={v.placementId}
-                                    role="button"
-                                    tabIndex={0}
-                                    aria-label={`${v.label}: ${v.kind === 'image' ? 'Photo placement' : displayPreviewValue(v, previewData)}`}
-                                    onPointerDown={startDrag(v)}
-                                    onClick={() => setSelected(v.placementId)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === 'Enter' || event.key === ' ') {
-                                            event.preventDefault();
-                                            setSelected(v.placementId);
-                                        }
-                                    }}
-                                    style={{
-                                        left: `${v.x}%`,
-                                        top: `${v.y}%`,
-                                        color: v.color,
-                                        fontFamily: v.font_family === 'Georgia' ? 'Times New Roman' : v.font_family,
-                                        fontSize: `${previewFontSize}px`,
-                                        lineHeight: 1,
-                                        transform: `translate(${
-                                            v.kind === 'image'
-                                                ? '-50%'
-                                                : v.align === 'center' ? '-50%' : v.align === 'right' ? '-100%' : '0'
-                                        }, -50%)`,
-                                    }}
-                                    className={`absolute whitespace-nowrap rounded cursor-move ${
-                                        selected === v.placementId
-                                            ? 'ring-2 ring-regx-orange bg-orange-50/80'
-                                            : 'ring-1 ring-gray-300/70 hover:ring-gray-400'
-                                    }`}
-                                    title={`${v.label}: ${v.kind === 'image' ? 'Photo placement' : displayPreviewValue(v, previewData)}`}
-                                >
-                                    {v.kind === 'text' ? (
-                                        // Empty for this sample (no result, say): show the field's
-                                        // name so there is something to see and drag.
-                                        displayPreviewValue(v, previewData) || (
-                                            <span className="italic opacity-50">[{v.label || v.var_key}]</span>
-                                        )
-                                    ) : (
-                                        <span
-                                            className="relative flex items-center justify-center overflow-hidden text-[9px] text-gray-600"
-                                            style={{
-                                                width: `${(v.w / 100) * previewWidth}px`,
-                                                height: `${(v.h / 100) * previewWidth * (page.height / page.width)}px`,
-                                                minWidth: 14,
-                                                minHeight: 10,
-                                                backgroundImage: samplePhoto?.url
-                                                    ? undefined
-                                                    : 'repeating-linear-gradient(45deg, rgba(17,24,39,.12) 0 3px, transparent 3px 6px)',
-                                                border: '1px solid rgba(17,24,39,.35)',
-                                            }}
-                                        >
-                                            {samplePhoto?.url ? (
-                                                <img
-                                                    src={samplePhoto.url}
-                                                    alt=""
-                                                    draggable="false"
-                                                    className="absolute inset-0 w-full h-full"
-                                                    style={{ objectFit: v.fit }}
-                                                />
-                                            ) : (
-                                                v.kind === 'qrcode' ? 'QR' : v.kind === 'barcode' ? '|||' : 'PHOTO'
-                                            )}
-                                        </span>
-                                    )}
-                                    {selected === v.placementId && (
-                                        <button
-                                            type="button"
-                                            aria-label={`Resize ${v.label}`}
-                                            title="Drag to resize"
-                                            onPointerDown={startResize(v)}
-                                            onClick={(event) => event.stopPropagation()}
-                                            className="absolute -bottom-1.5 -right-1.5 z-10 h-3.5 w-3.5 rounded-sm border-2 border-white bg-regx-orange shadow cursor-nwse-resize touch-none"
-                                        />
-                                    )}
-                                </div>
-                            );
-                        })}
+                        {variables.map((v) => (
+                            <Placement
+                                key={v.placementId}
+                                variable={v}
+                                selected={selected === v.placementId}
+                                previewData={previewData}
+                                previewWidth={previewWidth}
+                                page={page}
+                                onSelect={setSelected}
+                                onDrag={startDrag}
+                                onResize={startResize}
+                            />
+                        ))}
                     </div>
 
                     <p className="text-[11px] text-gray-500 mt-2">
@@ -925,39 +839,16 @@ const IdCardCertificateSetup = () => {
                         ) : (
                             <div className="space-y-1.5">
                                 {variables.map((v) => (
-                                    <div
+                                    <PlacedRow
                                         key={v.placementId}
-                                        onClick={() => setSelected(v.placementId)}
-                                        className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border cursor-pointer transition-colors ${
-                                            selected === v.placementId
-                                                ? 'border-regx-orange bg-orange-50/50'
-                                                : 'border-gray-200 hover:border-gray-300'
-                                        }`}
-                                    >
-                                        <span className="text-xs text-gray-800 truncate flex-1" title={v.var_key}>
-                                            {v.label} · {v.kind === 'qrcode' ? 'QR' : v.kind === 'barcode' ? 'Barcode' : v.kind === 'image' ? 'Photo' : 'Text'}
-                                        </span>
-
-                                        <Coord
-                                            label="X"
-                                            value={v.x}
-                                            onChange={(n) => update(v.placementId, { x: n })}
-                                        />
-                                        <Coord
-                                            label="Y"
-                                            value={v.y}
-                                            onChange={(n) => update(v.placementId, { y: n })}
-                                        />
-
-                                        <button
-                                            type="button"
-                                            onClick={(e) => { e.stopPropagation(); remove(v.placementId); }}
-                                            aria-label={`Remove ${v.label}`}
-                                            className="p-1 rounded text-gray-400 hover:text-red-600 shrink-0"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
+                                        variable={v}
+                                        selected={selected === v.placementId}
+                                        locked={saving || removing !== null}
+                                        removing={removing === v.placementId}
+                                        onSelect={setSelected}
+                                        onUpdate={update}
+                                        onRemove={remove}
+                                    />
                                 ))}
                             </div>
                         )}
@@ -1256,6 +1147,203 @@ const IdCardCertificateSetup = () => {
         </div>
     );
 };
+
+/** The fields on offer, and the ones the certificate service adds itself. */
+const FieldList = memo(({ dataKeys, imageKeys, usedKeys, refreshing, onRefresh, onAdd }) => (
+    <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-sm p-4 h-fit">
+        <div className="flex items-center justify-between gap-2 mb-3">
+            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
+                Fields you can place
+            </p>
+
+            <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                title="Read the form again — use this after adding a question to it"
+                className="p-1 rounded text-gray-400 hover:text-regx-orange disabled:opacity-40"
+            >
+                <RotateCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+        </div>
+
+        <p className="text-[11px] text-gray-500 mb-2">
+            Click a field again to add another placement, then choose its type.
+        </p>
+
+        {dataKeys.length === 0 ? (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                No data keys yet. Attach a form to this collection, or upload a sheet, and
+                the answers become fields you can print.
+            </p>
+        ) : (
+            <div className="space-y-1">
+                {dataKeys.map((key) => (
+                    <KeyButton
+                        key={key}
+                        label={key}
+                        used={usedKeys.has(key)}
+                        title={usedKeys.has(key)
+                            ? `Add another ${key} placement`
+                            : `Add ${key}`}
+                        onClick={() => onAdd(key, key, imageKeys.includes(key) ? 'image' : 'text')}
+                    />
+                ))}
+            </div>
+        )}
+
+        <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mt-5 mb-2">
+            Added when printed
+        </p>
+
+        <div className="space-y-1">
+            {SERVICE_KEYS.map((item) => (
+                <KeyButton
+                    key={item.key}
+                    label={item.label}
+                    used={usedKeys.has(item.key)}
+                    title={usedKeys.has(item.key)
+                        ? `Add another ${item.label} placement`
+                        : `Add ${item.label}`}
+                    onClick={() => onAdd(item.key, item.label)}
+                />
+            ))}
+        </div>
+
+        <p className="text-[11px] text-gray-500 flex items-start gap-1.5 mt-4">
+            <Info className="w-3.5 h-3.5 shrink-0 mt-px text-gray-400" />
+            <span>These are generated for each card, but print only after you add and position them.</span>
+        </p>
+    </div>
+));
+
+/** One field where it prints on the artwork, to be dragged and resized. */
+const Placement = memo(({ variable: v, selected, previewData, previewWidth, page, onSelect, onDrag, onResize }) => {
+    const sample = previewData[v.var_key];
+    const samplePhoto = v.kind === 'image' && sample?._type === 'image'
+        ? sample
+        : null;
+    const previewFontSize = v.font_size * (25.4 / 72) * (previewWidth / Math.max(1, page.width));
+
+    return (
+        <div
+            role="button"
+            tabIndex={0}
+            aria-label={`${v.label}: ${v.kind === 'image' ? 'Photo placement' : displayPreviewValue(v, previewData)}`}
+            onPointerDown={(event) => onDrag(v, event)}
+            onClick={() => onSelect(v.placementId)}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(v.placementId);
+                }
+            }}
+            style={{
+                left: `${v.x}%`,
+                top: `${v.y}%`,
+                color: v.color,
+                fontFamily: v.font_family === 'Georgia' ? 'Times New Roman' : v.font_family,
+                fontSize: `${previewFontSize}px`,
+                lineHeight: 1,
+                transform: `translate(${
+                    v.kind === 'image'
+                        ? '-50%'
+                        : v.align === 'center' ? '-50%' : v.align === 'right' ? '-100%' : '0'
+                }, -50%)`,
+            }}
+            className={`absolute whitespace-nowrap rounded cursor-move ${
+                selected
+                    ? 'ring-2 ring-regx-orange bg-orange-50/80'
+                    : 'ring-1 ring-gray-300/70 hover:ring-gray-400'
+            }`}
+            title={`${v.label}: ${v.kind === 'image' ? 'Photo placement' : displayPreviewValue(v, previewData)}`}
+        >
+            {v.kind === 'text' ? (
+                // Empty for this sample (no result, say): show the field's
+                // name so there is something to see and drag.
+                displayPreviewValue(v, previewData) || (
+                    <span className="italic opacity-50">[{v.label || v.var_key}]</span>
+                )
+            ) : (
+                <span
+                    className="relative flex items-center justify-center overflow-hidden text-[9px] text-gray-600"
+                    style={{
+                        width: `${(v.w / 100) * previewWidth}px`,
+                        height: `${(v.h / 100) * previewWidth * (page.height / page.width)}px`,
+                        minWidth: 14,
+                        minHeight: 10,
+                        backgroundImage: samplePhoto?.url
+                            ? undefined
+                            : 'repeating-linear-gradient(45deg, rgba(17,24,39,.12) 0 3px, transparent 3px 6px)',
+                        border: '1px solid rgba(17,24,39,.35)',
+                    }}
+                >
+                    {samplePhoto?.url ? (
+                        <img
+                            src={samplePhoto.url}
+                            alt=""
+                            draggable="false"
+                            className="absolute inset-0 w-full h-full"
+                            style={{ objectFit: v.fit }}
+                        />
+                    ) : (
+                        v.kind === 'qrcode' ? 'QR' : v.kind === 'barcode' ? '|||' : 'PHOTO'
+                    )}
+                </span>
+            )}
+            {selected && (
+                <button
+                    type="button"
+                    aria-label={`Resize ${v.label}`}
+                    title="Drag to resize"
+                    onPointerDown={(event) => onResize(v, event)}
+                    onClick={(event) => event.stopPropagation()}
+                    className="absolute -bottom-1.5 -right-1.5 z-10 h-3.5 w-3.5 rounded-sm border-2 border-white bg-regx-orange shadow cursor-nwse-resize touch-none"
+                />
+            )}
+        </div>
+    );
+});
+
+/** One line of "On the artwork": its name, its place, and the way to delete it. */
+const PlacedRow = memo(({ variable: v, selected, locked, removing, onSelect, onUpdate, onRemove }) => (
+    <div
+        onClick={() => onSelect(v.placementId)}
+        className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border cursor-pointer transition-colors ${
+            selected
+                ? 'border-regx-orange bg-orange-50/50'
+                : 'border-gray-200 hover:border-gray-300'
+        }`}
+    >
+        <span className="text-xs text-gray-800 truncate flex-1" title={v.var_key}>
+            {v.label} · {v.kind === 'qrcode' ? 'QR' : v.kind === 'barcode' ? 'Barcode' : v.kind === 'image' ? 'Photo' : 'Text'}
+        </span>
+
+        <Coord
+            label="X"
+            value={v.x}
+            onChange={(n) => onUpdate(v.placementId, { x: n })}
+        />
+        <Coord
+            label="Y"
+            value={v.y}
+            onChange={(n) => onUpdate(v.placementId, { y: n })}
+        />
+
+        <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onRemove(v.placementId); }}
+            disabled={locked}
+            aria-label={`Delete ${v.label}`}
+            title="Delete this field"
+            className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 shrink-0 disabled:opacity-50"
+        >
+            {removing
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <Trash2 className="w-3.5 h-3.5" />}
+        </button>
+    </div>
+));
 
 const Row = ({ label, children }) => (
     <div>

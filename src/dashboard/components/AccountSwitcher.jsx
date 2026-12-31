@@ -18,7 +18,7 @@ const AccountSwitcher = () => {
     const box = useRef(null);
 
     useEffect(() => {
-        api.get('/accounts')
+        api.get('/accounts', { background: true })
             .then((response) => setAccounts(response.data ?? []))
             .catch(() => setAccounts([]));
     }, []);

@@ -11,7 +11,7 @@ export default function BetaAppDownload() {
 
     useEffect(() => {
         let alive = true;
-        api.get('/app/beta')
+        api.get('/app/beta', { background: true })
             .then((result) => { if (alive) setBeta(result?.data?.beta || result?.beta || null); })
             .catch(() => {});
         return () => { alive = false; };

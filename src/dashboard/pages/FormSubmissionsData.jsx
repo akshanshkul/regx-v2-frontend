@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { ArrowLeft, ExternalLink, Settings2, Inbox, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Settings2, Inbox, FileSpreadsheet, Search } from 'lucide-react';
 import SubmissionsTable from '../components/SubmissionsTable';
 import ImportRegistrations from '../components/ImportRegistrations';
+import PublicSearchLink from '../components/PublicSearchLink';
 import Skeleton from '../../shared/components/Skeleton';
 import {
     selectSubmissionsMetaFor,
@@ -39,6 +40,7 @@ const FormSubmissionsData = () => {
 
     const location = useLocation();
     const [importing, setImporting] = useState(location.state?.importRegistrations === true);
+    const [sharingSearch, setSharingSearch] = useState(false);
     // Changing it remounts the table, so imported registrations show at once.
     const [importedAt, setImportedAt] = useState(0);
 
@@ -97,6 +99,17 @@ const FormSubmissionsData = () => {
                         </a>
                     )}
 
+                    {form && (
+                        <button
+                            type="button"
+                            onClick={() => setSharingSearch(true)}
+                            className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 md:px-3 rounded-md sm:rounded-lg border border-gray-200 text-[10px] sm:text-xs md:text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange transition-colors whitespace-nowrap"
+                        >
+                            <Search className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 shrink-0" />
+                            Public search
+                        </button>
+                    )}
+
                     {form?.status === 'published' && (
                         <button
                             type="button"
@@ -139,6 +152,8 @@ const FormSubmissionsData = () => {
             {importing && form?.status === 'published' && (
                 <ImportRegistrations formId={formId} onClose={() => setImporting(false)} onImported={() => setImportedAt(Date.now())} />
             )}
+
+            {sharingSearch && <PublicSearchLink formId={formId} onClose={() => setSharingSearch(false)} />}
         </div>
     );
 };

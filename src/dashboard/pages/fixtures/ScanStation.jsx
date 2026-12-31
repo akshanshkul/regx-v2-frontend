@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Camera, Keyboard, Loader2, QrCode, ScanLine } from 'lucide-react';
 import ResultScanner from './ResultScanner';
-import { useFixtureState } from './fixtureData';
+import { scanLabelOf, useFixtureState } from './fixtureData';
 import { encodeId, useRouteIds } from '../../../shared/utils/ids';
 
 /**
@@ -52,7 +52,7 @@ const ScanStation = () => {
                     No category has been started yet, so there is no match to record. Start categories on the fixture page first.
                 </p>
             ) : (
-                <ResultScanner formId={formId} enabled keepFocus camera historySize={40} onRecorded={() => setRecorded((n) => n + 1)} />
+                <ResultScanner formId={formId} scanLabel={scanLabelOf(stored)} enabled keepFocus camera historySize={40} onRecorded={() => setRecorded((n) => n + 1)} />
             )}
 
             <section className="grid gap-3 sm:grid-cols-3 text-sm text-gray-600">
@@ -66,7 +66,7 @@ const ScanStation = () => {
                 </div>
                 <div className="rounded-xl border border-gray-200 bg-white p-4">
                     <p className="font-semibold text-gray-900 flex items-center gap-2"><Keyboard className="w-4 h-4 text-regx-orange" /> By hand</p>
-                    <p className="mt-1">Type the registration number (e.g. REG-5WAM339J) and press Enter. Three beeps mean they are waiting in more than one category — press 1–9 to pick the match, Esc to cancel.</p>
+                    <p className="mt-1">Type the {scanLabelOf(stored) ? `${scanLabelOf(stored)} or registration number` : 'registration number (e.g. REG-5WAM339J)'} and press Enter. Three beeps mean they are waiting in more than one category — press 1–9 to pick the match, Esc to cancel.</p>
                 </div>
             </section>
         </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import api from '../../../services/api';
+import api, { getAccountId } from '../../../services/api';
 import { buildCategoryList } from '../../utils/sportSheets';
 import { cacheFixtureDraw, getFixtureDraw, invalidateFixtureDrawCache } from '../../utils/fixtureDrawCache';
 
@@ -9,34 +9,53 @@ import { cacheFixtureDraw, getFixtureDraw, invalidateFixtureDrawCache } from '..
  */
 
 /**
+ * The last form's list, so coming back from a category shows it at once while a
+ * fresh one loads. Kept in memory only, and only for the same sign-in and account.
+ */
+let lastList = null;
+const listKey = (formId) => JSON.stringify([localStorage.getItem('regx_token'), getAccountId(), String(formId)]);
+const listOf = (formId) => (lastList?.key === listKey(formId) ? lastList.state : null);
+const NO_LIST = { loading: true, error: null, form: null, event: null, categories: [] };
+
+/**
  * Every registration for the form, grouped into the categories competitors
  * are drawn in — the same grouping the server uses to send players.
  */
 export const useFixtureData = (formId) => {
-    const [state, setState] = useState({ loading: true, error: null, form: null, event: null, categories: [] });
+    const [state, setState] = useState(() => listOf(formId) ?? NO_LIST);
 
     useEffect(() => {
         let live = true;
+        const key = listKey(formId);
+        const fail = (error) => {
+            lastList = null;
+            setState({ ...NO_LIST, loading: false, error });
+        };
 
-        setState((current) => ({ ...current, loading: true, error: null }));
+        setState(listOf(formId) ?? NO_LIST);
 
-        api.get(`/forms/${formId}/submissions/export`, { params: { eligible: 1 } })
+        api.get(`/forms/${formId}/submissions/export`, { params: { eligible: 1, list: 1 } })
             .then((payload) => {
                 if (!live) return;
 
-                setState({
+                // A reply cut short, or replaced by a server error page, arrives as
+                // plain text. That is a failure, not a form without competitors.
+                if (!Array.isArray(payload?.data)) {
+                    fail('The registrations did not load completely. Reload the page to try again.');
+                    return;
+                }
+
+                const loaded = {
                     loading: false,
                     error: null,
                     form: payload.context?.form ?? payload.form ?? null,
                     event: payload.context?.event ?? null,
-                    categories: buildCategoryList(payload.data ?? []),
-                });
+                    categories: buildCategoryList(payload.data),
+                };
+                lastList = { key, state: loaded };
+                setState(loaded);
             })
-            .catch((error) => {
-                if (!live) return;
-
-                setState((current) => ({ ...current, loading: false, error: messageOf(error, 'Could not load registrations') }));
-            });
+            .catch((error) => live && fail(messageOf(error, 'Could not load registrations')));
 
         return () => {
             live = false;
@@ -45,6 +64,10 @@ export const useFixtureData = (formId) => {
 
     return state;
 };
+
+/** The form field that can be scanned besides the registration number; empty when none is. */
+export const scanLabelOf = ({ playerDisplay }) =>
+    playerDisplay?.scanOptions?.find((option) => option.key === playerDisplay.scanField)?.label ?? '';
 
 export const messageOf = (error, fallback) =>
     error?.response?.data?.messages?.error ||
@@ -64,6 +87,8 @@ export const useFixtureState = (formId) => {
         types: [],
         fixture: null,
         categories: [],
+        // { category: max } — a limited category draws only its first comers.
+        limits: {},
     });
 
     const apply = (payload) =>
@@ -76,7 +101,10 @@ export const useFixtureState = (formId) => {
             playerDisplay: payload.playerDisplay,
             fixture: payload.fixture ?? null,
             categories: payload.categories ?? [],
+            limits: payload.limits ?? current.limits,
         }));
+
+    const setLimits = useCallback((limits) => setState((current) => ({ ...current, limits })), []);
 
     useEffect(() => {
         let live = true;
@@ -197,7 +225,7 @@ export const useFixtureState = (formId) => {
         apply(payload);
     };
 
-    return { ...state, savePlayerDisplay, saveType, startCategory, addLateEntries, resetCategory, unlockCategory, completeCategory, completeSingleCategory, renewPublicLink, stateOf, isStarted, isCompleted };
+    return { ...state, setLimits, savePlayerDisplay, saveType, startCategory, addLateEntries, resetCategory, unlockCategory, completeCategory, completeSingleCategory, renewPublicLink, stateOf, isStarted, isCompleted };
 };
 
 /**

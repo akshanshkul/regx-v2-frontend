@@ -359,6 +359,8 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
 
         // Excel and the weigh-in sheet list only people whose fee is settled.
         if (settledOnly) params.settled = 1;
+        // Each list of category choices once, not again on every registration.
+        params.sharedOptions = 1;
 
         return api.get(`/forms/${formId}/submissions/export`, { params });
     };

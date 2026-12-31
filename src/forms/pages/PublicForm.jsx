@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import FormHead from '../../shared/forms/FormHead';
 import axios from 'axios';
 import {
-    CheckCircle2, CalendarDays, MapPin, Lock, Loader2, AlertTriangle, CreditCard, Clock, ShieldCheck,
+    CheckCircle2, CalendarDays, MapPin, Lock, Loader2, AlertTriangle, CreditCard, Clock, ShieldCheck, ExternalLink,
 } from 'lucide-react';
 import DynamicForm from '../../shared/forms/DynamicForm';
 import Skeleton from '../../shared/components/Skeleton';
@@ -187,6 +187,7 @@ const PublicForm = () => {
     const [verificationKey, setVerificationKey] = useState('');
     const [verificationExtra, setVerificationExtra] = useState({});
     const [verificationError, setVerificationError] = useState('');
+    const [verificationHelpUrl, setVerificationHelpUrl] = useState('');
     const [isVerifying, setIsVerifying] = useState(false);
     const [verification, setVerification] = useState(null);
 
@@ -309,6 +310,7 @@ const PublicForm = () => {
         event.preventDefault();
         setIsVerifying(true);
         setVerificationError('');
+        setVerificationHelpUrl('');
 
         try {
             const response = await publicApi.post(`/form/${slug}/verify`, { key: verificationKey, extra: verificationExtra });
@@ -318,6 +320,7 @@ const PublicForm = () => {
             setServerErrors({});
         } catch (error) {
             const messages = error.response?.data?.messages;
+            setVerificationHelpUrl(messages?.url || '');
             setVerificationError(
                 messages?.key || messages?._form || error.response?.data?.message
                     || 'We could not verify that key. Please check it and try again.'
@@ -743,6 +746,17 @@ const PublicForm = () => {
                         />
                         {verificationError && (
                             <p role="alert" className="text-sm text-red-700 whitespace-pre-line break-words">{verificationError}</p>
+                        )}
+                        {verificationHelpUrl && (
+                            <a
+                                href={verificationHelpUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex w-full items-center justify-center gap-2 rounded-lg border border-regx-orange px-5 py-2.5 text-sm font-semibold text-regx-orange"
+                            >
+                                <span className="truncate">Go to {verificationHelpUrl.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0]}</span>
+                                <ExternalLink className="h-4 w-4 shrink-0" />
+                            </a>
                         )}
                         <button
                             type="submit"

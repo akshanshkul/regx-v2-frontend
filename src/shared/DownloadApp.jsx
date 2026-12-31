@@ -14,9 +14,9 @@ export default function DownloadApp() {
     useEffect(() => {
         let alive = true;
         const find = async () => {
-            const release = (await api.get('/app/config')).data?.appRelease;
+            const release = (await api.get('/app/config', { background: true })).data?.appRelease;
             if (release?.downloadUrl) return { badge: `v${release.latestVersion}` };
-            const beta = (await api.get('/app/beta')).data?.beta;
+            const beta = (await api.get('/app/beta', { background: true })).data?.beta;
             return beta ? { badge: `Beta ${beta.version}` } : null;
         };
         find().then((found) => { if (alive) setApp(found); }).catch(() => {});

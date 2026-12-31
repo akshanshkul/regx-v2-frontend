@@ -261,17 +261,24 @@ const Winner = ({ view, table, won, theme }) => {
 
 // ------------------------------------------------------------------ normal
 
-const Portrait = ({ name, color }) => (
-    <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full grid place-items-center text-3xl sm:text-5xl font-black text-white ring-4 ring-white/10" style={{ background: color }}>
-        {initials(name) || '?'}
-    </div>
-);
+const Portrait = ({ name, color, photo }) => {
+    // A photo that fails to load (an expired link) falls back to the initials.
+    const [failed, setFailed] = React.useState(false);
+    React.useEffect(() => setFailed(false), [photo]);
+    return (
+        <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full grid place-items-center overflow-hidden text-3xl sm:text-5xl font-black text-white ring-4 ring-white/10" style={{ background: color }}>
+            {photo && !failed
+                ? <img src={photo} alt="" className="w-full h-full object-cover" onError={() => setFailed(true)} />
+                : (initials(name) || '?')}
+        </div>
+    );
+};
 
 const FullScreen = ({ data, table, match, next, queue, theme, nextLabel, updatedAt, error }) => {
     const event = data?.event;
     const side = (player, score, color, align) => (
         <div className={`flex-1 min-w-0 flex flex-col items-center gap-4 ${align}`}>
-            <Portrait name={player?.name} color={color} />
+            <Portrait name={player?.name} color={color} photo={player?.photo} />
             <p className="text-2xl sm:text-4xl lg:text-5xl font-black italic tracking-wide text-center break-words max-w-full">
                 {upper(player?.name ?? '—')}
             </p>

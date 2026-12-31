@@ -6,10 +6,9 @@ import {
     FileSpreadsheet, EllipsisVertical,
     ArrowLeft, Save, Swords, Users, Eye, Inbox, Loader2, AlertTriangle, Play, CheckCircle2, Lock, LockOpen, PlugZap, RotateCcw, Info, X, Trash2, Shuffle, MonitorPlay, LayoutGrid, Medal, Flag, History, Scale, ListOrdered, Maximize2,
 } from 'lucide-react';
-import { useFixtureData, useFixtureState } from './fixtureData';
+import { scanLabelOf, useFixtureData, useFixtureState } from './fixtureData';
 import ResultScanner from './ResultScanner';
 import { inPlayingOrder, buildRanking, downloadRankingPdf } from './FixtureCategory';
-import api from '../../../services/api';
 import { getFixtureDraw } from '../../utils/fixtureDrawCache';
 import TableSettings from './TableSettings';
 import FoulSettings from './FoulSettings';
@@ -146,7 +145,7 @@ const FixtureActions = ({
     return (
         <div
             ref={root}
-            className="relative -mr-1.5 -mt-1 shrink-0"
+            className="relative -mr-1.5 -my-1.5 shrink-0"
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && open) {
                     setOpen(false);
@@ -236,6 +235,14 @@ const FixtureActions = ({
 const selectClass =
     'border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white text-gray-700 focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none disabled:bg-gray-50 disabled:text-gray-500';
 
+const STATUS_TABS = [
+    { key: 'all', label: 'All' },
+    { key: 'waiting', label: 'Not started', dot: 'bg-gray-400' },
+    { key: 'started', label: 'Started', dot: 'bg-green-600' },
+    { key: 'completed', label: 'Completed', dot: 'bg-amber-400' },
+    { key: 'failed', label: 'Incomplete', dot: 'bg-red-500' },
+];
+
 /**
  * Fixture engine: pick the fixture type, start categories, open their draws.
  *
@@ -246,8 +253,10 @@ const FixtureEngine = () => {
     const { eventId: eventIdFromPath, formId } = useRouteIds();
     const navigate = useNavigate();
 
-    const { loading, error, form, event, categories } = useFixtureData(formId);
+    // Asked first: it is the quick one, and the buttons wait for it.
     const stored = useFixtureState(formId);
+    const { loading, error, form, event, categories } = useFixtureData(formId);
+    const { limits } = stored;
 
     const savedType = stored.fixture?.type ?? '';
     const locked = stored.categories.some((item) => item.bracketId);
@@ -264,8 +273,8 @@ const FixtureEngine = () => {
     const [showHistory, setShowHistory] = useState(false);
     const [showWeigh, setShowWeigh] = useState(false);
     const [showLimits, setShowLimits] = useState(false);
-    // { category: max } — a limited category draws only its first comers.
-    const [limits, setLimits] = useState({});
+    // Which cards are listed: 'all', or the key of one status.
+    const [show, setShow] = useState('all');
 
     const playerCardCounts = categories.reduce((counts, group) => {
         const limit = limits[group.category] ?? null;
@@ -322,9 +331,6 @@ const FixtureEngine = () => {
         </div>
     ), { duration: 6000, position: 'top-center' });
 
-    useEffect(() => {
-        api.get(`/forms/${formId}/fixture/limits`).then((p) => setLimits(p.limits ?? {})).catch(() => { });
-    }, [formId]);
     const [confirm, setConfirm] = useState(null);
 
     useEffect(() => {
@@ -551,6 +557,18 @@ const FixtureEngine = () => {
         else toast.error(result.message);
     };
 
+    const statusOf = (name) => {
+        const status = stored.stateOf(name)?.status;
+
+        if (status === 'started' || status === 'completed') return status;
+        return status === 'failed' || status === 'starting' ? 'failed' : 'waiting';
+    };
+    // Until the statuses have arrived nothing may be called "not started".
+    const statusKnown = !stored.loading && !stored.error;
+    const tally = { all: categories.length, waiting: 0, started: 0, completed: 0, failed: 0 };
+    categories.forEach((group) => { tally[statusOf(group.category)] += 1; });
+    const visible = show === 'all' || !statusKnown ? categories : categories.filter((group) => statusOf(group.category) === show);
+
     return (
         <div className=" mx-auto space-y-5">
             {/* Header: title, fixture type, save */}
@@ -714,7 +732,7 @@ const FixtureEngine = () => {
             {showFouls && <FoulSettings formId={formId} onClose={() => setShowFouls(false)} />}
             {showHistory && <FixtureHistory formId={formId} onClose={() => setShowHistory(false)} />}
             {showWeigh && <WeighCheck formId={formId} onClose={() => setShowWeigh(false)} />}
-            {showLimits && <CategoryLimits formId={formId} onClose={() => setShowLimits(false)} onSaved={setLimits} />}
+            {showLimits && <CategoryLimits formId={formId} onClose={() => setShowLimits(false)} onSaved={stored.setLimits} />}
             {showScreenGuide && (
                 <PublicScreenGuide formId={formId} publicUrl={publicUrl} anyStarted={anyStarted} onRenewPublic={stored.renewPublicLink} onClose={() => setShowScreenGuide(false)} />
             )}
@@ -806,7 +824,7 @@ const FixtureEngine = () => {
                 {ready && anyStarted && (
                     <div className="sm:ml-auto sm:pl-3 sm:border-l sm:border-gray-200 flex min-w-0 items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
 
-                        <ResultScanner formId={formId} enabled compact />
+                        <ResultScanner formId={formId} scanLabel={scanLabelOf(stored)} enabled compact />
                         {/* The same, on a page of its own — for a results desk. */}
                         <Link
                             to={`${base}/scan`}
@@ -841,9 +859,35 @@ const FixtureEngine = () => {
                 </div>
             )}
 
-            {!loading && !error && categories.length > 0 && (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {categories.map((group) => {
+            {!loading && !error && categories.length > 0 && statusKnown && (
+                <div role="group" aria-label="Show categories by status" className="flex flex-wrap gap-2">
+                    {STATUS_TABS.filter(({ key }) => key !== 'failed' || tally.failed > 0).map(({ key, label, dot }) => (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={show === key}
+                            onClick={() => setShow(key)}
+                            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:border-gray-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-regx-orange aria-pressed:border-regx-dark aria-pressed:bg-regx-dark aria-pressed:text-white"
+                        >
+                            {dot && <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />}
+                            {label} <span className="tabular-nums opacity-70">{tally[key]}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {!loading && !error && categories.length > 0 && visible.length === 0 && (
+                <div className="bg-white border border-gray-200 rounded-xl py-12 text-center text-sm text-gray-600">
+                    <p>No category has this status now.</p>
+                    <button type="button" onClick={() => setShow('all')} className="mt-2 font-medium text-regx-orange hover:underline">
+                        Show all categories
+                    </button>
+                </div>
+            )}
+
+            {!loading && !error && visible.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {visible.map((group) => {
                         // A limited category draws only its first comers; the rest wait.
                         const limit = limits[group.category] ?? null;
                         const count = limit ? Math.min(group.entries.length, limit) : group.entries.length;
@@ -860,7 +904,7 @@ const FixtureEngine = () => {
                         return (
                             <div
                                 key={group.category}
-                                className={`border rounded-xl p-4 flex flex-col hover:shadow-sm transition ${completed
+                                className={`border rounded-xl p-3 flex flex-col hover:shadow-sm transition ${completed
                                     ? 'bg-yellow-50 border-yellow-300'
                                     : started
                                         ? 'bg-green-50 border-green-300'
@@ -870,15 +914,15 @@ const FixtureEngine = () => {
                                     }`}
                             >
                                 <div className="flex items-start justify-between gap-2">
-                                    <h2 className="min-w-0 flex-1 break-words font-semibold text-gray-900 leading-snug">{group.category}</h2>
+                                    <h2 className="min-w-0 flex-1 break-words text-sm font-semibold text-gray-900 leading-snug">{group.category}</h2>
                                     {started && (
                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-white text-[11px] font-medium shrink-0 ${completed ? 'bg-yellow-500' : 'bg-green-600'}`}>
-                                            {completed ? <Lock className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />} {completed ? 'Completed' : 'Started'}
+                                            {completed ? <Lock className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />} {completed ? 'Completed' : 'Started'}
                                         </span>
                                     )}
                                     {failed && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-medium shrink-0">
-                                            <AlertTriangle className="w-3.5 h-3.5" /> Incomplete
+                                            <AlertTriangle className="w-3 h-3" /> Incomplete
                                         </span>
                                     )}
                                     {(started || (playable && !failed)) && (
@@ -896,7 +940,7 @@ const FixtureEngine = () => {
                                 </div>
 
                                 {group.parts?.length > 0 && (
-                                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                                    <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
                                         {group.parts.map((part) => (
                                             <React.Fragment key={part.label}>
                                                 <dt className="text-gray-500 truncate">{part.label}</dt>
@@ -906,27 +950,27 @@ const FixtureEngine = () => {
                                     </dl>
                                 )}
 
-                                <div className="mt-4 flex items-center gap-2 flex-wrap text-xs">
-                                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-700">
-                                        <Users className="w-3.5 h-3.5" /> {count} competitor{count === 1 ? '' : 's'}
+                                <div className="mt-3 flex items-center gap-1.5 flex-wrap text-[11px]">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-700">
+                                        <Users className="w-3 h-3" /> {count} competitor{count === 1 ? '' : 's'}
                                     </span>
                                     {limit && (
-                                        <span className="px-2 py-1 rounded-md bg-gray-100 text-gray-600" title="Category limit — set in Limits">
+                                        <span className="px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-600" title="Category limit — set in Limits">
                                             Limit {limit}{waiting > 0 ? ` · ${waiting} waiting` : ''}
                                         </span>
                                     )}
                                     {!playable && (
-                                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 text-amber-700">
-                                            <AlertTriangle className="w-3.5 h-3.5" /> Needs 2+ to draw
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700">
+                                            <AlertTriangle className="w-3 h-3" /> Needs 2+ to draw
                                         </span>
                                     )}
                                     {started && info.playersSynced > 0 && (
-                                        <span className="px-2 py-1 rounded-md bg-green-100 text-green-700">
+                                        <span className="px-1.5 py-0.5 rounded-md bg-green-100 text-green-700">
                                             {info.playersSynced} in the draw
                                         </span>
                                     )}
                                     {started && info.entrants !== count && (
-                                        <span className="px-2 py-1 rounded-md bg-amber-50 text-amber-700">
+                                        <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700">
                                             Drawn with {info.entrants}
                                         </span>
                                     )}
@@ -937,19 +981,19 @@ const FixtureEngine = () => {
                                             onClick={() => addLate(group.category, count - info.entrants)}
                                             disabled={busy !== null}
                                             title="Draw again with the late registrations — only while no match has a result"
-                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-regx-orange text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-regx-orange text-white font-semibold hover:opacity-90 disabled:opacity-50"
                                         >
-                                            {busy === `late:${group.category}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Users className="w-3.5 h-3.5" />}
+                                            {busy === `late:${group.category}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Users className="w-3 h-3" />}
                                             Add {count - info.entrants} late
                                         </button>
                                     )}
                                 </div>
 
                                 {failed && info?.error && (
-                                    <p className="mt-3 text-xs text-red-700">{info.error}</p>
+                                    <p className="mt-2 text-[11px] text-red-700">{info.error}</p>
                                 )}
 
-                                <div className={`mt-4 pt-4 border-t flex flex-wrap gap-2 ${started ? 'border-green-200' : 'border-gray-100'}`}>
+                                <div className={`mt-3 pt-3 border-t flex flex-wrap gap-1.5 ${started ? 'border-green-200' : 'border-gray-100'}`}>
                                     {started && !info.walkover && (
                                         <button
                                             type="button"
@@ -957,9 +1001,9 @@ const FixtureEngine = () => {
                                             disabled={busy !== null}
                                             title="Export players to Excel"
                                             aria-label={`Export players to Excel for ${group.category}`}
-                                            className="inline-flex items-center justify-center p-2 rounded-lg border border-green-200 bg-white text-green-700 hover:bg-green-50 disabled:opacity-50"
+                                            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-green-200 bg-white text-green-700 hover:bg-green-50 disabled:opacity-50"
                                         >
-                                            {busy === `export:${group.category}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+                                            {busy === `export:${group.category}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
                                         </button>
                                     )}
                                     {failed && (
@@ -967,9 +1011,9 @@ const FixtureEngine = () => {
                                             type="button"
                                             onClick={() => start(group.category)}
                                             disabled={busy !== null || !ready || !connected}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
+                                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
                                         >
-                                            {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} Retry
+                                            {starting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Retry
                                         </button>
                                     )}
                                     {/* A drawn category can be looked at, drawn again, or thrown away. */}
@@ -980,9 +1024,9 @@ const FixtureEngine = () => {
                                                 onClick={() => reset(group.category)}
                                                 disabled={busy !== null}
                                                 title="Delete the draw and start over"
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50 transition-colors"
+                                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:border-red-300 hover:text-red-600 disabled:opacity-50 transition-colors"
                                             >
-                                                {busy === `reset:${group.category}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Reset
+                                                {busy === `reset:${group.category}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Reset
                                             </button>
 
                                             {started && (
@@ -991,9 +1035,9 @@ const FixtureEngine = () => {
                                                     onClick={() => redraw(group.category)}
                                                     disabled={busy !== null || !ready}
                                                     title="Delete this draw and make a new one from everyone registered now"
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-50 transition-colors"
+                                                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-regx-orange hover:text-regx-orange disabled:opacity-50 transition-colors"
                                                 >
-                                                    {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shuffle className="w-4 h-4" />} Redraw
+                                                    {starting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Shuffle className="w-3.5 h-3.5" />} Redraw
                                                 </button>
                                             )}
                                         </>
@@ -1001,8 +1045,8 @@ const FixtureEngine = () => {
 
                                     {/* Completed with its only competitor: no draw to open. */}
                                     {info?.walkover ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-yellow-800 truncate">
-                                            <Medal className="w-4 h-4 shrink-0" /> Winner: {info.walkover.name}
+                                        <span className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-yellow-800 truncate">
+                                            <Medal className="w-3.5 h-3.5 shrink-0" /> Winner: {info.walkover.name}
                                         </span>
                                     ) : <>
                                         {completed && (
@@ -1011,18 +1055,18 @@ const FixtureEngine = () => {
                                                 onClick={() => rankingPdf(group.category, info)}
                                                 disabled={busy !== null}
                                                 title="Download the ranking list: 1st, 2nd, 3rd and so on"
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-yellow-300 bg-white text-sm font-medium text-yellow-800 hover:bg-yellow-100 disabled:opacity-50 transition-colors"
+                                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-yellow-300 bg-white text-xs font-medium text-yellow-800 hover:bg-yellow-100 disabled:opacity-50 transition-colors"
                                             >
-                                                {busy === `rank:${group.category}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Medal className="w-4 h-4" />} Ranking
+                                                {busy === `rank:${group.category}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Medal className="w-3.5 h-3.5" />} Ranking
                                             </button>
                                         )}
 
                                         {started ? (
                                             <Link
                                                 to={categoryPath(group.category)}
-                                                className={`ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-sm font-medium transition-colors ${completed ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-600 hover:bg-green-700'}`}
+                                                className={`ml-auto inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-white text-xs font-medium transition-colors ${completed ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-600 hover:bg-green-700'}`}
                                             >
-                                                <Eye className="w-4 h-4" /> View
+                                                <Eye className="w-3.5 h-3.5" /> View
                                             </Link>
                                         ) : !failed && (
                                             singleEntrant ? (
@@ -1031,9 +1075,9 @@ const FixtureEngine = () => {
                                                     onClick={() => completeSingle(group.category)}
                                                     disabled={busy !== null || !stored.fixture?.type}
                                                     title={!stored.fixture?.type ? 'Save a fixture type first' : 'Declare the only competitor as the winner'}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 >
-                                                    {completing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Complete
+                                                    {completing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />} Complete
                                                 </button>
                                             ) : (
                                                 <button
@@ -1041,9 +1085,9 @@ const FixtureEngine = () => {
                                                     onClick={() => start(group.category)}
                                                     disabled={!playable || busy !== null || !ready || !connected}
                                                     title={!playable ? 'Needs at least 2 competitors' : !connected ? 'Save the fixture type first' : undefined}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-regx-orange text-white text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                                                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-regx-orange text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
                                                 >
-                                                    {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Start
+                                                    {starting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} Start
                                                 </button>
                                             )
                                         )}

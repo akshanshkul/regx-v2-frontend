@@ -72,6 +72,7 @@ const SportScoring = lazy(() => import('./dashboard/pages/fixtures/SportScoring'
 const PublicFixtureScreen = lazy(() => import('./fixtures/PublicFixtureScreen'));
 const RefereeScreen = lazy(() => import('./fixtures/RefereeScreen'));
 const MyEventScreen = lazy(() => import('./fixtures/MyEventScreen'));
+const PublicSearch = lazy(() => import('./forms/pages/PublicSearch'));
 const AcceptInvite = lazy(() => import('./dashboard/pages/AcceptInvite'));
 const IdCardCertificateModule = lazy(() => import('./dashboard/pages/IdCardCertificateModule'));
 const IdCardCertificateSetup = lazy(() => import('./dashboard/pages/IdCardCertificateSetup'));
@@ -412,6 +413,8 @@ function AppRoutes() {
       <Route path="/draw/:token" element={<PublicFixtureScreen />} />
       {/* An athlete's own page. The signed link is the key; it shows that registration only. */}
       <Route path="/me/:token" element={<MyEventScreen />} />
+      {/* A form's search page. The link is the key, and the organiser can switch it off. */}
+      <Route path="/search/:token" element={<PublicSearch />} />
       {/* A referee's phone at one table. The link is the key; it opens that table only. */}
       <Route path="/ref/:token" element={<RefereeScreen />} />
       <Route path="/operations" element={<RequireAuth> <DashboardLayout /> </RequireAuth>} >

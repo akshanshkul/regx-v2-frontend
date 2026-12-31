@@ -26,7 +26,7 @@ const DashboardNavbar = ({ setIsOpen }) => {
         }
 
         try {
-            const response = await api.get('/wallet/balance');
+            const response = await api.get('/wallet/balance', { background: true });
             const effectiveBalance = response?.data?.effectiveBalance ?? response?.data?.availableBalance;
             if (!response?.success || !Number.isFinite(Number(effectiveBalance))) {
                 throw new Error(response?.message || 'Wallet balance response was invalid.');

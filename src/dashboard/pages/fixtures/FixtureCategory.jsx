@@ -850,13 +850,16 @@ const FixtureCategory = () => {
     const rawDraw = useDraw(formId, category, started);
     // Keep names on the organiser's draw without changing the shared draw cache.
     const { players, rounds } = useMemo(() => {
-        if (stored.playerDisplay?.mode !== 'number') {
+        const byField = stored.playerDisplay?.fields?.length > 0;
+        if (!byField && stored.playerDisplay?.mode !== 'number') {
             return { players: rawDraw.players, rounds: rawDraw.rounds };
         }
 
         const roster = rawDraw.players.map(player => {
             const reference = player.playerId?.split(':')[0];
             if (!player.originalName) return player;
+            // A player who left the chosen field blank is already shown by name.
+            if (byField) return player.name.startsWith(player.originalName) ? player : { ...player, name: player.originalName + ' (' + player.name + ')' };
             return { ...player, name: reference ? player.originalName + ' (' + reference + ')' : player.originalName };
         });
         const names = new Map(roster.map(player => [String(player.id), player.name]));
@@ -873,7 +876,7 @@ const FixtureCategory = () => {
             })),
         }))]);
         return { players: roster, rounds: Object.fromEntries(sides) };
-    }, [rawDraw.players, rawDraw.rounds, stored.playerDisplay?.mode]);
+    }, [rawDraw.players, rawDraw.rounds, stored.playerDisplay?.mode, stored.playerDisplay?.fields]);
     const draw = { ...rawDraw, players, rounds };
 
     // Whether results are recorded with scores. A viewing preference, kept per form in this browser.

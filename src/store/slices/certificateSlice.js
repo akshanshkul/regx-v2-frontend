@@ -8,7 +8,7 @@ export const fetchCertificates = createAsyncThunk(
     'certificates/fetchCertificates',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await api.get('/certificates');
+            const response = await api.get('/certificates', { params: { perPage: 500 } });
 
             return readData(response).collections ?? [];
         } catch (error) {
@@ -28,7 +28,7 @@ export const refreshCertificates = createAsyncThunk(
     'certificates/refreshCertificates',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await api.get('/certificates');
+            const response = await api.get('/certificates', { params: { perPage: 500 } });
 
             return readData(response).collections ?? [];
         } catch (error) {

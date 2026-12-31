@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Award, CheckCircle2, Clock3, Download, IdCard, Loader2, Medal, Swords, Trophy, WifiOff, XCircle } from 'lucide-react';
 import api from '../services/api';
+import useVisibleInterval from '../hooks/useVisibleInterval';
 
 const REFRESH_SECONDS = 30;
 
@@ -31,9 +32,8 @@ const MyEventScreen = () => {
 
     useEffect(() => {
         load();
-        const timer = setInterval(load, REFRESH_SECONDS * 1000);
-        return () => clearInterval(timer);
     }, [load]);
+    useVisibleInterval(load, REFRESH_SECONDS);
 
     const data = state.data;
 

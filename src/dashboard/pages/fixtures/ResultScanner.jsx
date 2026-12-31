@@ -21,12 +21,16 @@ import CameraScanner from './CameraScanner';
  * fixture page). Results and the match picker drop down under it instead of
  * growing the bar, and a win clears itself after a few seconds.
  *
+ * scanLabel: the form field that can be scanned besides the registration
+ * number, set in Player display.
+ *
  * keepFocus: on a page of its own (the scan station) a click anywhere that is
  * not a button or a field puts the cursor back in the box, so the scanner is
  * never typing into nothing. historySize: how many recent scans to list.
  */
-const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus = false, historySize = 8, camera = false }) => {
+const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus = false, historySize = 8, camera = false, scanLabel = '' }) => {
     const input = useRef(null);
+    const accepts = scanLabel ? `${scanLabel} or registration number` : 'registration number';
     const [code, setCode] = useState('');
     // The device's camera reading codes instead of (or as well as) a scanner.
     const [cameraOn, setCameraOn] = useState(false);
@@ -159,7 +163,8 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
     const pick = useCallback(
         (match) => {
             if (!choice || busy) return;
-            send({ code: choice.reference, matchId: match.matchId, category: match.category });
+            // The registration number says which player, even when both in the match share the scanned value.
+            send({ code: match.reference ?? choice.reference, matchId: match.matchId, category: match.category });
         },
         [choice, busy] // eslint-disable-line react-hooks/exhaustive-deps
     );
@@ -209,12 +214,12 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
                     ref={input}
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    placeholder={compact ? 'Scan winner' : 'Scan or type a registration number'}
+                    placeholder={compact ? 'Scan winner' : `Scan or type ${scanLabel ? '' : 'a '}${accepts}`}
                     autoComplete="off"
                     autoCapitalize="characters"
                     spellCheck={false}
-                    aria-label="Winner's registration number"
-                    title="Scan the winner's registration code, or type it and press Enter"
+                    aria-label={`Winner's ${accepts}`}
+                    title={`Scan or type the winner's ${accepts}, then press Enter`}
                     className={`w-full border-gray-300 rounded-lg font-mono uppercase outline-none focus:border-regx-orange focus:ring-2 focus:ring-orange-100 ${
                         compact
                             ? 'border pl-9 pr-3 py-2 text-sm tracking-wide'
@@ -351,7 +356,7 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
                 <div className="min-w-0">
                     <h2 className="font-semibold text-gray-900">Scan the winner</h2>
                     <p className="text-xs text-gray-500">
-                        Scan the winner's registration code, or type a number like REG-5WAM339J and press Enter.
+                        Scan the winner's code, or type their {accepts} and press Enter.
                         Their waiting match is recorded as won.
                     </p>
                 </div>

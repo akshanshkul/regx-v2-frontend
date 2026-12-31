@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Bell, CheckCircle2, Clock, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { ArrowRight, Bell, Check, Clock, Trash2, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import {
@@ -16,6 +16,11 @@ import {
 import { encodeId } from '../../shared/utils/ids';
 import { notificationLink, timeAgo } from '../notifications';
 
+/** The server sends the newest fifty, so a full list may not be all of them. */
+const LIST_LIMIT = 50;
+
+const plainButton = 'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50';
+
 const Notifications = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -28,11 +33,13 @@ const Notifications = () => {
 
     const loading = status === 'idle' || (status === 'loading' && notifications.length === 0);
 
-    useEffect(() => {
+    const load = useCallback(() => {
         dispatch(fetchNotifications())
             .unwrap()
             .catch((message) => toast.error(message || 'Could not load notifications'));
     }, [dispatch]);
+
+    useEffect(load, [load]);
 
     const run = (action, done) =>
         dispatch(action)
@@ -55,141 +62,156 @@ const Notifications = () => {
     };
 
     const filtered = notifications.filter((n) => activeTab === 'all' || !n.read_at);
+    const tabs = [
+        ['all', 'All notifications', notifications.length >= LIST_LIMIT ? `${LIST_LIMIT}+` : notifications.length],
+        ['unread', 'Unread', unread],
+    ];
 
     return (
-        <div className="max-w-6xl mx-auto pb-16">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
+        <div data-white-page className="mx-auto max-w-8xl pb-16">
+            <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-regx-orange/10 text-regx-orange">
+                    <Bell className="h-5 w-5" />
+                </span>
                 <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-1 flex items-center gap-3">
-                        <div className="p-2 bg-regx-orange/10 rounded-xl">
-                            <Bell className="w-6 h-6 text-regx-orange" />
-                        </div>
-                        Notifications
-                    </h1>
-                    <p className="text-gray-500 text-sm">New registrations and activity across your events.</p>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Notifications</h1>
+                    <p className="text-sm text-gray-500">New registrations and activity across your events.</p>
+                </div>
+            </div>
+
+            <div className="mb-4 mt-6 flex flex-col-reverse gap-3 border-b border-gray-200 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex gap-6" role="tablist" aria-label="Filter notifications">
+                    {tabs.map(([key, label, total]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === key}
+                            onClick={() => setActiveTab(key)}
+                            className={`-mb-px whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition-colors ${
+                                activeTab === key ? 'border-regx-orange text-regx-orange' : 'border-transparent text-gray-500 hover:text-gray-900'
+                            }`}
+                        >
+                            {label} {!loading && <span className="tabular-nums">({total})</span>}
+                        </button>
+                    ))}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 sm:pb-2.5">
                     <button
                         type="button"
                         onClick={() => run(markAllNotificationsRead(), 'All notifications marked as read')}
                         disabled={unread === 0}
-                        className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 bg-white border border-gray-200 rounded-lg shadow-sm hover:bg-gray-50 transition-colors disabled:opacity-50"
+                        className={`${plainButton} px-3`}
                     >
-                        Mark all as read
+                        <Check className="h-4 w-4" /> Mark all as read
                     </button>
                     <button
                         type="button"
                         onClick={handleClearAll}
                         disabled={notifications.length === 0}
-                        className="p-2 text-gray-400 hover:text-red-600 bg-white border border-gray-200 rounded-lg shadow-sm hover:bg-red-50 transition-colors disabled:opacity-50"
+                        className={`${plainButton} w-9 hover:text-red-600`}
                         title="Clear all"
                         aria-label="Clear all notifications"
                     >
-                        <Trash2 className="w-5 h-5" />
+                        <Trash2 className="h-4 w-4" />
                     </button>
                 </div>
             </div>
 
-            <div className="flex space-x-6 border-b border-gray-200 mb-6" role="tablist">
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'all'}
-                    onClick={() => setActiveTab('all')}
-                    className={`pb-3 font-medium text-sm transition-colors border-b-2 ${
-                        activeTab === 'all' ? 'border-regx-orange text-regx-orange' : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    All Notifications
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'unread'}
-                    onClick={() => setActiveTab('unread')}
-                    className={`pb-3 font-medium text-sm transition-colors border-b-2 flex items-center gap-2 ${
-                        activeTab === 'unread' ? 'border-regx-orange text-regx-orange' : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    Unread
-                    {unread > 0 && (
-                        <span className="bg-regx-orange text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{unread}</span>
+            {loading ? (
+                <div className="space-y-2" role="status" aria-label="Loading notifications">
+                    {[1, 2, 3, 4].map((i) => (
+                        <div key={i} className="flex animate-pulse items-center gap-4 rounded-lg border border-gray-200 bg-white px-4 py-3.5">
+                            <div className="h-9 w-9 shrink-0 rounded-full bg-gray-100" />
+                            <div className="flex-1 space-y-2">
+                                <div className="h-3 w-32 rounded bg-gray-100" />
+                                <div className="h-3 w-2/3 rounded bg-gray-100" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : filtered.length === 0 ? (
+                <div className="rounded-lg border border-gray-200 bg-white px-4 py-14 text-center">
+                    {status === 'failed' && notifications.length === 0 ? (
+                        <>
+                            <h2 className="text-sm font-semibold text-gray-900">Notifications could not be loaded</h2>
+                            <button type="button" onClick={load} className={`${plainButton} mt-3 px-3`}>Try again</button>
+                        </>
+                    ) : (
+                        <>
+                            <h2 className="text-sm font-semibold text-gray-900">
+                                {notifications.length === 0 ? 'Nothing here yet' : 'No unread notifications'}
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500">
+                                {notifications.length === 0
+                                    ? 'When someone registers on one of your forms, it shows up here.'
+                                    : 'You have read everything.'}
+                            </p>
+                        </>
                     )}
-                </button>
-            </div>
-
-            <div className="space-y-3">
-                {loading ? (
-                    <div className="flex items-center justify-center gap-2 py-20 text-sm text-gray-500" role="status">
-                        <Loader2 className="w-4 h-4 animate-spin" /> Loading…
-                    </div>
-                ) : filtered.length === 0 ? (
-                    <div className="text-center py-20 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
-                        <Bell className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <h3 className="text-lg font-medium text-gray-900">
-                            {notifications.length === 0 ? 'Nothing here yet' : "You're all caught up!"}
-                        </h3>
-                        <p className="text-sm text-gray-500 mt-1">
-                            {notifications.length === 0
-                                ? 'When someone registers on one of your forms, it shows up here.'
-                                : 'No unread notifications right now.'}
-                        </p>
-                    </div>
-                ) : (
-                    filtered.map((notification) => {
+                </div>
+            ) : (
+                <ul className="space-y-2">
+                    {filtered.map((notification) => {
                         const isRead = !!notification.read_at;
                         const link = notificationLink(notification, encodeId);
+                        const Icon = notification.type === 'registration' ? UserPlus : Bell;
 
                         return (
-                            <div
+                            <li
                                 key={notification.id}
-                                className={`flex gap-4 p-5 rounded-2xl border transition-all duration-200 hover:shadow-md ${
-                                    isRead ? 'bg-white border-gray-100' : 'bg-green-50/50 border-green-100 shadow-sm'
-                                }`}
+                                className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3.5 transition-colors hover:border-gray-300 md:flex-row md:items-center md:gap-5"
                             >
-                                <div className="mt-1 shrink-0 w-9 h-9 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
-                                    <UserPlus className="w-4 h-4" />
+                                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                                    <span className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full ${isRead ? 'bg-gray-100 text-gray-500' : 'bg-regx-orange/10 text-regx-orange'}`}>
+                                        <Icon className="h-4 w-4" />
+                                        {!isRead && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-regx-orange" />}
+                                    </span>
+
+                                    <div className="min-w-0">
+                                        <h2 className={`text-sm ${isRead ? 'font-medium text-gray-700' : 'font-semibold text-gray-900'}`}>
+                                            {notification.title}
+                                            {!isRead && <span className="sr-only"> (unread)</span>}
+                                        </h2>
+                                        <p className="mt-0.5 break-words text-sm text-gray-600">{notification.message}</p>
+                                    </div>
                                 </div>
 
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-start justify-between gap-4">
-                                        <button
-                                            type="button"
-                                            onClick={() => open(notification)}
-                                            disabled={!link && isRead}
-                                            className="text-left min-w-0"
-                                        >
-                                            <h4 className={`text-sm font-bold ${isRead ? 'text-gray-700' : 'text-gray-900'}`}>
-                                                {notification.title}
-                                            </h4>
-                                            <p className="text-sm text-gray-600 mt-1 leading-relaxed break-words">{notification.message}</p>
-                                            {link && <span className="inline-block mt-2 text-xs font-semibold text-regx-orange">View registrations →</span>}
-                                        </button>
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-500 md:w-32 md:self-stretch md:border-l md:border-gray-200 md:py-2 md:pl-5">
+                                        <Clock className="h-3.5 w-3.5" />
+                                        {timeAgo(notification.created_at)}
+                                    </span>
 
+                                    <div className="ml-auto flex items-center justify-end gap-2 md:w-52">
                                         {!isRead && (
                                             <button
                                                 type="button"
                                                 onClick={() => run(markNotificationRead(notification.id))}
-                                                className="shrink-0 p-1.5 text-gray-400 hover:text-regx-orange bg-white rounded-full shadow-sm border border-gray-200 transition-colors"
+                                                className="grid h-8 w-8 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900"
                                                 title="Mark as read"
-                                                aria-label="Mark as read"
+                                                aria-label={`Mark as read: ${notification.message}`}
                                             >
-                                                <CheckCircle2 className="w-4 h-4" />
+                                                <Check className="h-4 w-4" />
+                                            </button>
+                                        )}
+                                        {link && (
+                                            <button
+                                                type="button"
+                                                onClick={() => open(notification)}
+                                                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-regx-orange/10 px-3 text-xs font-semibold text-regx-orange transition-colors hover:bg-regx-orange/20"
+                                            >
+                                                View registrations <ArrowRight className="h-3.5 w-3.5" />
                                             </button>
                                         )}
                                     </div>
-
-                                    <div className="flex items-center gap-1.5 mt-3 text-xs font-medium text-gray-400">
-                                        <Clock className="w-3.5 h-3.5" />
-                                        {timeAgo(notification.created_at)}
-                                    </div>
                                 </div>
-                            </div>
+                            </li>
                         );
-                    })
-                )}
-            </div>
+                    })}
+                </ul>
+            )}
         </div>
     );
 };

@@ -28,11 +28,19 @@ const ROLES = [
 ];
 
 const STAFF_TASKS = [
-    { key: 'updateWeight', label: 'Update weight' },
+    { key: 'updateWeight', label: 'Take and update weight' },
+    { key: 'changeCategory', label: 'Change a player’s category (needs weight)' },
     { key: 'markAttendance', label: 'Mark attendance' },
     { key: 'viewPayments', label: 'View payment details' },
     { key: 'viewStatus', label: 'View registration and review status' },
     { key: 'viewContacts', label: 'View email and phone' },
+];
+
+// One click fills in a typical helper's tasks; they can still be adjusted after.
+const PRESETS = [
+    { id: 'weigh', label: 'Weigh-in desk', tasks: ['updateWeight', 'changeCategory', 'viewStatus'] },
+    { id: 'gate', label: 'Gate and attendance', tasks: ['markAttendance', 'viewStatus'] },
+    { id: 'desk', label: 'Weigh-in and attendance', tasks: ['updateWeight', 'changeCategory', 'markAttendance', 'viewStatus'] },
 ];
 
 const ABILITIES = [
@@ -43,6 +51,8 @@ const ABILITIES = [
 ];
 
 const emptyPermissions = {
+    expiresAt: '',
+    changeCategory: false,
     updateWeight: false,
     markAttendance: false,
     viewPayments: false,
@@ -157,6 +167,21 @@ const InviteModal = ({ member, events, forms, onClose, onSend, sending }) => {
                         <div className="space-y-5 border-t border-gray-100 pt-5">
                             <div>
                                 <label className="block text-sm font-semibold text-gray-900 mb-3">What they may do</label>
+                                {staff && (
+                                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                                        <span className="text-xs font-semibold text-gray-500">Quick setup:</span>
+                                        {PRESETS.map((preset) => (
+                                            <button
+                                                key={preset.id}
+                                                type="button"
+                                                onClick={() => set(Object.fromEntries(STAFF_TASKS.map((task) => [task.key, preset.tasks.includes(task.key)])))}
+                                                className="px-3 py-1 rounded-full border border-gray-200 text-xs font-semibold text-gray-700 hover:border-regx-orange hover:text-regx-orange"
+                                            >
+                                                {preset.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                                 {staff && <p className="text-sm text-gray-600 mb-3">Choose at least one task. Names and reference numbers are included. Select specific forms or choose events to include all their forms.</p>}
                                 {!staff && <p className="text-sm text-amber-800 mb-3">Management access includes payment details and registration editing. Choose Operations staff for limited access.</p>}
                                 <div className="grid sm:grid-cols-3 gap-2">
@@ -165,13 +190,30 @@ const InviteModal = ({ member, events, forms, onClose, onSend, sending }) => {
                                             <input
                                                 type="checkbox"
                                                 checked={permissions[ability.key]}
-                                                onChange={(e) => set({ [ability.key]: e.target.checked })}
+                                                onChange={(e) => set({
+                                                    [ability.key]: e.target.checked,
+                                                    ...(ability.key === 'changeCategory' && e.target.checked ? { updateWeight: true } : {}),
+                                                    ...(ability.key === 'updateWeight' && !e.target.checked ? { changeCategory: false } : {}),
+                                                })}
                                                 className="w-4 h-4 accent-regx-orange"
                                             />
                                             <span className="text-sm font-medium text-gray-700">{ability.label}</span>
                                         </label>
                                     ))}
                                 </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-900 mb-2" htmlFor="access-until">Access ends (optional)</label>
+                                <input
+                                    id="access-until"
+                                    type="date"
+                                    value={permissions.expiresAt || ''}
+                                    min={new Date().toISOString().slice(0, 10)}
+                                    onChange={(e) => set({ expiresAt: e.target.value })}
+                                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                                />
+                                <p className="mt-1 text-xs text-gray-500">After this day they can no longer sign in to your account. Leave empty for no end date.</p>
                             </div>
 
                             <div>

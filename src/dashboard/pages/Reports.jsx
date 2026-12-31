@@ -148,7 +148,7 @@ const Reports = () => {
 
         let current = true;
 
-        api.get(`/forms/${selectedFormId}/submissions/export`)
+        api.get(`/forms/${selectedFormId}/submissions/export`, { params: { sharedOptions: 1 } })
             .then((response) => {
                 if (current) setReportState({ formId: selectedFormId, report: response, error: '' });
             })
@@ -219,7 +219,7 @@ const Reports = () => {
             // Excel and the weigh-in sheet list only people whose fee is settled
             // (paid online or in cash, or waived), so they ask for just those.
             const settled = ['excel', 'weighin'].includes(kind)
-                ? await api.get(`/forms/${selectedFormId}/submissions/export`, { params: { settled: 1 } })
+                ? await api.get(`/forms/${selectedFormId}/submissions/export`, { params: { settled: 1, sharedOptions: 1 } })
                 : null;
             const reportResponse = kind === 'pdf'
                 ? await api.get(`/forms/${selectedFormId}/report`)

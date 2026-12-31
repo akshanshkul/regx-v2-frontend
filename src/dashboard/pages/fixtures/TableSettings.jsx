@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { LayoutGrid, Loader2, Minus, Plus, RefreshCw, Save, Shuffle, ListOrdered, X, Swords } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
+import useVisibleInterval from '../../../hooks/useVisibleInterval';
 import HoldBadge from '../../../fixtures/HoldBadge';
 import { invalidateFixtureDrawCache } from '../../utils/fixtureDrawCache';
 import { messageOf } from './fixtureData';
@@ -123,10 +124,8 @@ const TableSettings = ({ formId, publicUrl, onClose }) => {
     }, [load]);
 
     // What is on each table moves as results come in, so keep it current.
-    useEffect(() => {
-        const timer = setInterval(() => load(false), REFRESH_SECONDS * 1000);
-        return () => clearInterval(timer);
-    }, [load]);
+    const reload = useCallback(() => load(false), [load]);
+    useVisibleInterval(reload, REFRESH_SECONDS);
 
     useEffect(() => {
         const onKey = (e) => e.key === 'Escape' && onClose();

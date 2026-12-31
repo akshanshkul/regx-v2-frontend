@@ -435,6 +435,8 @@ export const fetchSubmissions = createAsyncThunk(
             const params = Object.fromEntries(
                 Object.entries(rest).filter(([, value]) => value !== '' && value != null)
             );
+            // Each list of category choices once, not again on every row.
+            params.sharedOptions = 1;
 
             // Discovered filters go over the wire as parameters[field:gender]=male,
             // which PHP reads back as an array without a fixed list of names.

@@ -402,7 +402,7 @@ const CustomFixtureResults = () => {
             if (selectedExtraFields.length > 0) {
                 let entriesByPlayerId = submissionEntriesRef.current;
                 if (!entriesByPlayerId) {
-                    const payload = await api.get(`/forms/${formId}/submissions/export`, { params: { eligible: 1 } });
+                    const payload = await api.get(`/forms/${formId}/submissions/export`, { params: { eligible: 1, sharedOptions: 1 } });
                     if (payload.meta?.capped) {
                         throw new Error('Could not include the selected form fields because this form has more than 5,000 submissions.');
                     }
