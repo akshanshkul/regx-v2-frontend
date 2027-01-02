@@ -7,6 +7,8 @@
  * operator and action lists below mirror the PHP constants exactly.
  */
 
+import { priceChange, today } from './priceDates.js';
+
 export const OPERATORS = [
     { key: 'equals', label: 'equals' },
     { key: 'not_equals', label: 'does not equal' },
@@ -392,7 +394,7 @@ export const evaluate = (schema, answers = {}) => {
             visible: {}, required: {}, disabled: {}, sections: {}, options: {},
             values: { ...ruleAnswers },
             category: null, fee: null, messages: [], blocked: false, appliedRules: [],
-            assigned: [], pricing: null,
+            assigned: [], pricing: null, registrationFee: 0,
         };
 
         fields.forEach((field) => {
@@ -460,13 +462,28 @@ export const evaluate = (schema, answers = {}) => {
     const pricing = priceEntries(schema, state.values);
     if (pricing) {
         state.pricing = pricing;
-        if (state.fee === null) state.fee = pricing.total;
+
+        // One more amount for the registration itself, on top of however many
+        // categories it enters. Nothing entered yet, nothing charged.
+        if (state.fee === null) {
+            state.registrationFee = pricing.lines.length > 0 ? Number(schema.registrationFee || 0) : 0;
+            state.fee = Math.round((pricing.total + state.registrationFee) * 100) / 100;
+        }
     }
 
     // One flat fee for the registration, when nothing else priced it —
     // matching the backend.
     const flatFee = Number(schema.flatFee || 0);
     if (state.fee === null && flatFee > 0) state.fee = flatFee;
+
+    // An early price or a late fee works on whatever the fee came to.
+    state.priceChange = priceChange(
+        schema.priceDates,
+        state.fee,
+        (pricing?.lines || []).filter((line) => line.total > 0).length,
+        schema.pricedOn || today()
+    );
+    if (state.priceChange) state.fee = state.priceChange.fee;
 
     // A field in a hidden section is off the form, and nothing hidden can be
     // required — otherwise the form could never be submitted.

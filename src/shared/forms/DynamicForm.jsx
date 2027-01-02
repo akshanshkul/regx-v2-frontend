@@ -3,6 +3,7 @@ import { CheckCircle2, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-r
 import FieldRenderer from './FieldRenderer';
 import CategoryEntries from './CategoryEntries';
 import { evaluate, pruneAnswers } from './ruleEngine';
+import { dayLabel } from './priceDates';
 
 /**
  * Renders a published form schema, applying the rule engine on every change.
@@ -202,7 +203,7 @@ const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitt
             ))}
 
             {/* Live category / fee summary */}
-            {(state.category || state.fee > 0) && (
+            {(state.category || state.fee > 0 || state.priceChange) && (
                 <div className="rf-summary bg-gray-50 border border-gray-200 rounded-2xl p-5 space-y-2">
                     {state.category && (
                         <div className="flex items-center justify-between gap-3">
@@ -227,7 +228,49 @@ const DynamicForm = ({ schema, initialAnswers = {}, serverErrors = {}, isSubmitt
                         </>
                     )}
 
-                    {state.fee > 0 && (
+                    {state.registrationFee > 0 && (
+                        <>
+                            {!(state.pricing.discount > 0) && (
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="text-sm text-gray-500">
+                                        {state.pricing.lines.length === 1 ? '1 entry' : `${state.pricing.lines.length} entries`}
+                                    </span>
+                                    <span className="text-sm text-gray-700">
+                                        ₹ {state.pricing.total.toLocaleString('en-IN')}
+                                    </span>
+                                </div>
+                            )}
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-sm text-gray-500">Registration fee</span>
+                                <span className="text-sm text-gray-700">
+                                    + ₹ {state.registrationFee.toLocaleString('en-IN')}
+                                </span>
+                            </div>
+                        </>
+                    )}
+
+                    {state.priceChange && (
+                        <>
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-sm text-gray-500">Fee</span>
+                                <span className="text-sm text-gray-700">
+                                    ₹ {state.priceChange.base.toLocaleString('en-IN')}
+                                </span>
+                            </div>
+                            <div className={`flex items-center justify-between gap-3 text-sm ${state.priceChange.kind === 'late' ? 'text-amber-700' : 'text-green-700'}`}>
+                                <span>
+                                    {state.priceChange.kind === 'late'
+                                        ? `Late fee (from ${dayLabel(state.priceChange.day)})`
+                                        : `Early price (until ${dayLabel(state.priceChange.day)})`}
+                                </span>
+                                <span className="font-medium whitespace-nowrap">
+                                    {state.priceChange.kind === 'late' ? '+' : '−'} ₹ {state.priceChange.amount.toLocaleString('en-IN')}
+                                </span>
+                            </div>
+                        </>
+                    )}
+
+                    {(state.fee > 0 || state.priceChange) && (
                         <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-200">
                             <span className="text-sm text-gray-500">Total payable</span>
                             <span className="rf-total text-lg font-bold text-gray-900">

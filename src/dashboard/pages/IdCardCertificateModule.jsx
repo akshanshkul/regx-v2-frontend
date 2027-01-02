@@ -99,7 +99,6 @@ const previewValue = (variable, data) => {
         return variable.fallback.trim();
     }
 
-    if (variable.var_key === 'certificate_number') return 'CERT-2026-0001';
     if (variable.var_key === 'issue_date') {
         return new Date().toLocaleDateString('en-US', {
             year: 'numeric',

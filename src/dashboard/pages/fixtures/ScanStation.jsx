@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Camera, Keyboard, Loader2, QrCode, ScanLine } from 'lucide-react';
 import ResultScanner from './ResultScanner';
+import ScanSettings from './ScanSettings';
 import { scanLabelOf, useFixtureState } from './fixtureData';
 import { encodeId, useRouteIds } from '../../../shared/utils/ids';
 
@@ -17,6 +18,7 @@ const ScanStation = () => {
     const { eventId, formId } = useRouteIds();
     const stored = useFixtureState(formId);
     const [recorded, setRecorded] = useState(0);
+    const [settingsClosed, setSettingsClosed] = useState(0);
 
     const back = eventId
         ? `/events/${encodeId(eventId)}/form/${encodeId(formId)}/fixture`
@@ -52,8 +54,10 @@ const ScanStation = () => {
                     No category has been started yet, so there is no match to record. Start categories on the fixture page first.
                 </p>
             ) : (
-                <ResultScanner formId={formId} scanLabel={scanLabelOf(stored)} enabled keepFocus camera historySize={40} onRecorded={() => setRecorded((n) => n + 1)} />
+                <ResultScanner formId={formId} scanLabel={scanLabelOf(stored)} enabled keepFocus focusKey={settingsClosed} camera historySize={40} onRecorded={() => setRecorded((n) => n + 1)} />
             )}
+
+            {stored.playerDisplay && <ScanSettings stored={stored} onClosed={() => setSettingsClosed((n) => n + 1)} />}
 
             <section className="grid gap-3 sm:grid-cols-3 text-sm text-gray-600">
                 <div className="rounded-xl border border-gray-200 bg-white p-4">

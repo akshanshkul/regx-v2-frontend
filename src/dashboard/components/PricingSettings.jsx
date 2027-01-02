@@ -1,5 +1,7 @@
 import React from 'react';
 import { IndianRupee, Tag, Info, Layers, CreditCard, Loader2, AlertTriangle } from 'lucide-react';
+import PriceDates from './PriceDates';
+import { isPriced, rupees } from '../../shared/forms/priceDates';
 
 const control =
     'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -30,18 +32,27 @@ const PricingSettings = ({ schema, onChange, form, gateway, onFormChange }) => {
         });
 
     const flatFee = Number(form?.settings?.pricing?.flatFee || 0);
+    const registrationFee = Number(form?.settings?.pricing?.registrationFee || 0);
+    const basePrice = Number(grids[0]?.config?.basePrice || 0);
 
-    // A rule that sets the fee prices the form too, whatever the grid or the
-    // flat fee say — so a form with one is not "charging nothing".
-    const ruleSetsFee = (schema.rules || []).some(
-        (rule) => rule.active !== false && (rule.actions || []).some((action) => action.action === 'set_fee')
-    );
-
-    // Only a form with nothing at all to price can be told it is free for sure.
-    const unpriced = grids.length === 0 && flatFee <= 0 && !ruleSetsFee;
+    // Only a form with nothing at all to price can be told it is free for sure:
+    // a rule that sets the fee prices the form too.
+    const unpriced = !isPriced(schema, flatFee);
 
     const collection = (
         <PaymentCollection form={form} gateway={gateway} onChange={onFormChange} unpriced={unpriced} />
+    );
+
+    // Nothing to take off or add to until the form charges something.
+    const dates = !unpriced && (
+        <PriceDates
+            // Starts again from what was saved.
+            key={JSON.stringify(form?.settings?.pricing?.priceDates ?? null)}
+            value={form?.settings?.pricing?.priceDates}
+            exampleFee={grids.length > 0 ? basePrice + registrationFee : flatFee}
+            hasEntries={grids.length > 0}
+            onSave={(priceDates) => onFormChange({ priceDates })}
+        />
     );
 
     if (grids.length === 0) {
@@ -49,7 +60,14 @@ const PricingSettings = ({ schema, onChange, form, gateway, onFormChange }) => {
             <div className="space-y-4">
                 {collection}
 
-                <FlatFee value={flatFee} onSave={(fee) => onFormChange({ flatFee: fee })} />
+                <FlatFee
+                    title="Registration fee"
+                    hint="One fee for each registration on this form. Leave it empty to make the form free."
+                    value={flatFee}
+                    onSave={(fee) => onFormChange({ flatFee: fee })}
+                />
+
+                {dates}
 
                 <p className="text-xs text-gray-500 px-1">
                     Charging per entry instead — a competitor pays for each category they enter? Add a{' '}
@@ -73,6 +91,22 @@ const PricingSettings = ({ schema, onChange, form, gateway, onFormChange }) => {
                     onSchemaChange={onChange}
                 />
             ))}
+
+            <FlatFee
+                title="Extra fee per registration"
+                hint="Added once to each registration, on top of the category prices above. Leave it empty for none."
+                value={registrationFee}
+                onSave={(fee) => onFormChange({ registrationFee: fee })}
+            >
+                {basePrice > 0 && registrationFee > 0 && (
+                    <p className="mt-2 text-xs text-gray-500">
+                        Two different categories: {rupees(basePrice)} + {rupees(basePrice)} + {rupees(registrationFee)} ={' '}
+                        <strong className="text-gray-900">{rupees(basePrice * 2 + registrationFee)}</strong>
+                    </p>
+                )}
+            </FlatFee>
+
+            {dates}
         </div>
     );
 };
@@ -484,12 +518,13 @@ const Example = ({ basePrice, discountType, discountPercent, discountAmount, mat
  * participant at a checkout that cannot open.
  */
 /**
- * One fee for the whole registration, for a form with no entry grid to price.
+ * One fee for the whole registration: the only fee on a form with no entry
+ * grid, or an amount added once on top of the categories on a form with one.
  *
  * Saved with the form like the payment switch, not with the canvas, so it is
  * live as soon as it is saved — no publish step to forget.
  */
-const FlatFee = ({ value, onSave }) => {
+const FlatFee = ({ title, hint, value, onSave, children }) => {
     const [draft, setDraft] = React.useState(value > 0 ? String(value) : '');
 
     React.useEffect(() => {
@@ -516,9 +551,9 @@ const FlatFee = ({ value, onSave }) => {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-gray-900">Registration fee</h3>
+                    <h3 className="font-semibold text-gray-900">{title}</h3>
                     <p className="text-xs text-gray-500">
-                        One fee for each registration on this form. Leave it empty to make the form free.
+                        {hint}
                     </p>
                 </div>
             </div>
@@ -544,6 +579,8 @@ const FlatFee = ({ value, onSave }) => {
                     />
                 </div>
             </div>
+
+            {children}
         </div>
     );
 };

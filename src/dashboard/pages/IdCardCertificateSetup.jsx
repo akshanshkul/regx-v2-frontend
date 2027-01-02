@@ -8,6 +8,8 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useRouteIds } from '../../shared/utils/ids';
 import { loadThemeFont } from '../../forms/themes';
+import CertificateNumbering from '../components/CertificateNumbering';
+import { numberFrom } from '../utils/certificateNumber';
 
 const control =
     'w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:ring-1 focus:ring-regx-orange focus:border-regx-orange outline-none';
@@ -33,6 +35,8 @@ const control =
 const SERVICE_KEYS = [
     { key: 'certificate_number', label: 'Certificate number' },
     { key: 'issue_date', label: 'Issue date' },
+    // Opens the public page that says the certificate is real.
+    { key: 'verify_link', label: 'Verification QR', kind: 'qrcode' },
 ];
 
 /**
@@ -118,7 +122,6 @@ const displayPreviewValue = (variable, data) => {
         return String(sample);
     }
 
-    if (variable.var_key === 'certificate_number') return 'CERT-20261020-0001';
     if (variable.var_key === 'issue_date') return new Date().toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
@@ -224,6 +227,45 @@ const IdCardCertificateSetup = () => {
         }
     };
 
+    // As the server holds it, and as it is being typed.
+    const [numbering, setNumbering] = useState(null);
+    const [numberDraft, setNumberDraft] = useState({ pattern: '', start: 1, skip: 0, renumber: false });
+    const [numberErrors, setNumberErrors] = useState({});
+    const [savingNumbers, setSavingNumbers] = useState(false);
+
+    const holdNumbering = useCallback((saved) => {
+        if (!saved) return;
+        setNumbering(saved);
+        setNumberDraft({ pattern: saved.pattern, start: saved.start, skip: saved.skip, renumber: false });
+        setNumberErrors({});
+    }, []);
+
+    const numbersChanged = numbering !== null
+        && ['pattern', 'start', 'skip'].some((key) => String(numberDraft[key]).trim() !== String(numbering[key]));
+
+    const saveNumbers = async () => {
+        setSavingNumbers(true);
+        setNumberErrors({});
+
+        try {
+            const res = await api.put(`/certificates/${collectionId}/numbering`, numberDraft);
+            holdNumbering(res.data?.numbering);
+            toast.success(res.message || 'Certificate numbers saved.');
+        } catch (error) {
+            const reasons = error?.response?.data?.messages ?? {};
+            setNumberErrors(reasons);
+            toast.error(Object.values(reasons)[0] || error?.response?.data?.message || 'Could not save the certificate numbers.');
+        } finally {
+            setSavingNumbers(false);
+        }
+    };
+
+    // The artwork shows the number as it is being typed.
+    const shownData = useMemo(() => ({
+        ...previewData,
+        certificate_number: numberFrom(numberDraft.pattern, Number(numberDraft.start) || 0, previewData),
+    }), [previewData, numberDraft.pattern, numberDraft.start]);
+
     const [uploading, setUploading] = useState(false);
 
     const canvas = useRef(null);
@@ -250,6 +292,7 @@ const IdCardCertificateSetup = () => {
             setImageKeys(setup.data?.imageKeys ?? []);
             setPreviewData(setup.data?.previewData ?? {});
             setKeysAt(setup.data?.keysAt ?? null);
+            setNumbering((saved) => saved && { ...saved, fields: setup.data?.numbering?.fields ?? saved.fields });
             toast.success('Fields updated from the form.');
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Could not read the form.');
@@ -276,6 +319,7 @@ const IdCardCertificateSetup = () => {
             setPreviewData(setup.data?.previewData ?? {});
             setKeysAt(setup.data?.keysAt ?? null);
             setPageSizes(setup.data?.pageSizes ?? {});
+            holdNumbering(setup.data?.numbering);
 
             if (setup.data?.page) setPage(setup.data.page);
 
@@ -315,7 +359,7 @@ const IdCardCertificateSetup = () => {
         } finally {
             setLoading(false);
         }
-    }, [collectionId]);
+    }, [collectionId, holdNumbering]);
 
     useEffect(() => {
         load();
@@ -545,6 +589,9 @@ const IdCardCertificateSetup = () => {
 
             savedLayout.current = payload;
             toast.success(result.message || 'Layout saved.');
+
+            // One button should not leave a typed pattern behind.
+            if (numbersChanged) await saveNumbers();
         } catch (error) {
             toast.error(error?.response?.data?.message || 'Could not save the layout.');
         } finally {
@@ -811,7 +858,7 @@ const IdCardCertificateSetup = () => {
                                 key={v.placementId}
                                 variable={v}
                                 selected={selected === v.placementId}
-                                previewData={previewData}
+                                previewData={shownData}
                                 previewWidth={previewWidth}
                                 page={page}
                                 onSelect={setSelected}
@@ -900,6 +947,31 @@ const IdCardCertificateSetup = () => {
                                     ))}
                                 </select>
                             </Row>
+
+                            {current.var_key === 'certificate_number' && numbering && (
+                                <CertificateNumbering
+                                    value={numberDraft}
+                                    issued={numbering.issued}
+                                    fields={numbering.fields ?? []}
+                                    person={previewData}
+                                    sheetNeeded={numbering.sheetNeeded}
+                                    dirty={numbersChanged}
+                                    saving={savingNumbers}
+                                    errors={numberErrors}
+                                    onChange={(patch) => {
+                                        setNumberDraft((draft) => ({ ...draft, ...patch }));
+                                        setNumberErrors({});
+                                    }}
+                                    onSave={saveNumbers}
+                                />
+                            )}
+
+                            {current.var_key === 'verify_link' && (
+                                <p className="text-[11px] text-gray-500 -mt-1">
+                                    Anyone who scans it sees a RegX page saying the certificate is genuine, with the
+                                    name, event and number on it. Phone, email and birthday are never shown.
+                                </p>
+                            )}
 
                             {current.kind === 'image' && (
                                 <>
@@ -1101,7 +1173,7 @@ const IdCardCertificateSetup = () => {
                             {(current.kind === 'qrcode' || current.kind === 'barcode') && (
                                 <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] text-blue-900">
                                     Encoded preview: <span className="break-all font-mono">
-                                        {displayPreviewValue(current, previewData)}
+                                        {displayPreviewValue(current, shownData)}
                                     </span>
                                 </div>
                             )}
@@ -1205,7 +1277,7 @@ const FieldList = memo(({ dataKeys, imageKeys, usedKeys, refreshing, onRefresh, 
                     title={usedKeys.has(item.key)
                         ? `Add another ${item.label} placement`
                         : `Add ${item.label}`}
-                    onClick={() => onAdd(item.key, item.label)}
+                    onClick={() => onAdd(item.key, item.label, item.kind)}
                 />
             ))}
         </div>

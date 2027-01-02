@@ -133,15 +133,15 @@ const HallScreenLink = ({ publicUrl, count }) => {
     );
 };
 
-/** The referee link for each table, and a way to replace them all. */
+/** The referee link to all tables, the one for each table, and a way to replace them all. */
 const RefereeLinks = ({ formId, tables }) => {
-    const [token, setToken] = useState(null);
+    const [keys, setKeys] = useState(null); // { token, allToken }
     const [error, setError] = useState(null);
     const [renewing, setRenewing] = useState(false);
 
     useEffect(() => {
         api.get(`/forms/${formId}/fixture/referee`)
-            .then((payload) => setToken(payload.token))
+            .then(setKeys)
             .catch((e) => setError(e?.response?.data?.messages?.error || 'Could not load the referee links'));
     }, [formId]);
 
@@ -152,7 +152,7 @@ const RefereeLinks = ({ formId, tables }) => {
 
         try {
             const payload = await api.post(`/forms/${formId}/fixture/referee/renew`);
-            setToken(payload.token);
+            setKeys(payload);
             toast.success('New referee links made — send them to the referees again');
         } catch (e) {
             toast.error(e?.response?.data?.messages?.error || 'Could not make new links');
@@ -162,15 +162,26 @@ const RefereeLinks = ({ formId, tables }) => {
     };
 
     if (error) return <p className="rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs p-3">{error}</p>;
-    if (!token || tables === null) return <p className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</p>;
+    if (!keys || tables === null) return <p className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</p>;
     if (tables.count === 0) {
         return <p className="rounded-lg bg-gray-50 border border-gray-200 text-xs p-3">Set up tables first — each referee link belongs to one table.</p>;
     }
 
-    const base = `${window.location.origin}/ref/${token}`;
+    const base = `${window.location.origin}/ref/${keys.token}`;
 
     return (
         <div className="space-y-2">
+            {keys.allToken && (
+                <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 space-y-2">
+                    <p className="text-sm font-semibold text-gray-900">All tables, one link</p>
+                    <p className="text-xs text-gray-600">
+                        For the head referee. Every table on one page: record any match, change a table's last result{tables.holdEnabled
+                            ? <>, and put a table on hold (<strong>{tables.holdText}</strong>).</>
+                            : <>. To also put a table on hold for a protest, switch on Hold in <strong>Tables</strong> and write its message there.</>}
+                    </p>
+                    <LinkRow label="Referee all tables" url={`${window.location.origin}/ref-all/${keys.allToken}`} />
+                </div>
+            )}
             {Array.from({ length: Math.min(tables.count, 12) }, (_, i) => i + 1).map((t) => (
                 <LinkRow key={t} label={`Referee table ${t}`} url={`${base}?table=${t}`} />
             ))}
@@ -362,7 +373,7 @@ const PublicScreenGuide = ({ formId, publicUrl, anyStarted, onRenewPublic, onClo
                         </p>
                         <ul className="list-disc pl-5 space-y-1">
                             <li>No sign-in. Unlike the screens above, these links <strong>can record results</strong> — give each one only to that table's referee.</li>
-                            <li>A link opens its own table only: it cannot touch any other match.</li>
+                            <li>A table's link opens its own table only: it cannot touch any other match, and it cannot open the all-tables page.</li>
                             <li>Lost a phone, or the event is over? <strong>Replace links</strong> — every old referee link stops working at once.</li>
                         </ul>
                         <RefereeLinks formId={formId} tables={tables} />

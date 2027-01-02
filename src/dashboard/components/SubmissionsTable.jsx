@@ -986,6 +986,9 @@ const SubmissionsTable = ({ formId, eventId = null, isSport = false }) => {
 
                                             <td className="px-4 py-3 text-sm font-medium text-gray-900 whitespace-nowrap">
                                                 ₹{Number(row.amount).toLocaleString('en-IN')}
+                                                {row.feeNote && Number(row.amount) > 0 && (
+                                                    <span className="block text-[11px] font-normal text-gray-500">{row.feeNote}</span>
+                                                )}
                                             </td>
 
                                             <td className="px-4 py-3">

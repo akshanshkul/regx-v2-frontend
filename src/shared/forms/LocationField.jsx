@@ -33,17 +33,19 @@ const filterForField = (field, level, parentId, options) => {
 };
 
 const LocationField = ({ field, level, hasParentField, parentId, value, onChange, disabled, error }) => {
-    const [options, setOptions] = useState([]);
+    // The choices, with the parent they belong to. Null until the first list arrives.
+    const [loaded, setLoaded] = useState(null);
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState('');
     const settings = field.config?.locationOptions;
     const scopes = Array.isArray(settings?.scopes) ? settings.scopes : EMPTY_SCOPES;
     const scopesRequired = !hasParentField || settings?.limitParents === true;
     const waiting = level !== 'country' && (hasParentField ? !parentId : scopes.length === 0);
+    const options = loaded?.rows ?? [];
 
     useEffect(() => {
         if (waiting) {
-            setOptions([]);
+            setLoaded(null);
             setLoadError('');
             setLoading(false);
             return undefined;
@@ -110,12 +112,12 @@ const LocationField = ({ field, level, hasParentField, parentId, value, onChange
 
         load()
             .then((rows) => {
-                if (live) setOptions(rows);
+                if (live) setLoaded({ parentId, rows });
             })
             .catch((cause) => {
                 console.error(`[Form] Could not load ${level} options:`, cause);
                 if (live) {
-                    setOptions([]);
+                    setLoaded(null);
                     setLoadError(`Could not load ${level} options. Please try again.`);
                 }
             })
@@ -129,15 +131,17 @@ const LocationField = ({ field, level, hasParentField, parentId, value, onChange
     }, [field, level, parentId, scopes, scopes.length, settings?.scopeCountryIds, scopesRequired, waiting]);
 
     useEffect(() => {
-        if (waiting || loading || loadError || !value) return;
+        // Before this parent's own list has arrived nothing can be said about a
+        // saved or filled-in choice: checking it then would clear a good answer.
+        if (waiting || loading || loadError || !value || !loaded || loaded.parentId !== parentId) return;
 
-        if (!options.some((option) => String(option.value) === String(value))) {
+        if (!loaded.rows.some((option) => String(option.value) === String(value))) {
             onChange(field.key, '');
         }
         // The form's change handler is recreated on render; the value and option
         // set determine whether the existing selection still belongs here.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [field.key, options, loading, loadError, waiting, value]);
+    }, [field.key, loaded, parentId, loading, loadError, waiting, value]);
 
     const placeholder = waiting
         ? `No ${level === 'state' ? 'country' : 'state'} scope configured`

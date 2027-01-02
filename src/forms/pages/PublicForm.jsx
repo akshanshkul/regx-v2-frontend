@@ -6,6 +6,7 @@ import {
     CheckCircle2, CalendarDays, MapPin, Lock, Loader2, AlertTriangle, CreditCard, Clock, ShieldCheck, ExternalLink,
 } from 'lucide-react';
 import DynamicForm from '../../shared/forms/DynamicForm';
+import PriceNotice from '../../shared/forms/PriceNotice';
 import Skeleton from '../../shared/components/Skeleton';
 import { openCheckout } from '../checkout';
 import { receiptState } from '../receiptState';
@@ -334,9 +335,13 @@ const PublicForm = () => {
         setIsSubmitting(true);
         setServerErrors({});
 
+        // The day whose price is on screen; refused if that has moved on.
+        const { pricedOn } = data.schema;
+
         try {
             const response = await publicApi.post(`/form/${slug}/submit`, {
                 answers,
+                pricedOn,
                 ...(verification?.formSlug === slug && verification.token
                     ? { verificationToken: verification.token }
                     : {}),
@@ -362,6 +367,9 @@ const PublicForm = () => {
             }
         } catch (error) {
             const messages = error.response?.data?.messages;
+            if (messages?.pricedOn) {
+                setData((now) => ({ ...now, schema: { ...now.schema, pricedOn: messages.pricedOn } }));
+            }
             if (error.response?.status === 403 && data?.form?.slug === slug && data?.verification?.required) {
                 setVerification(null);
                 setVerificationError(messages?._form || 'Your verification expired. Please verify your key again.');
@@ -768,6 +776,8 @@ const PublicForm = () => {
                         </button>
                     </form>
                 ) : (
+                    <>
+                    <PriceNotice schema={schema} />
                     <DynamicForm
                         key={activeVerification?.token || 'public-form'}
                         schema={schema}
@@ -779,6 +789,7 @@ const PublicForm = () => {
                         onUpload={handleUpload}
                         submitLabel={wording?.submitLabel || undefined}
                     />
+                    </>
                 )
             ) : (
                 <div className="rf-panel bg-white p-10 rounded-2xl border border-gray-200 text-center">

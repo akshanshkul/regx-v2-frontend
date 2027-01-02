@@ -88,6 +88,7 @@ import {
 } from '@dnd-kit/sortable';
 import SortableFieldRow from '../components/SortableFieldRow';
 import DynamicForm from '../../shared/forms/DynamicForm';
+import PriceNotice from '../../shared/forms/PriceNotice';
 import api from '../../services/api';
 import { downloadFormQr } from '../utils/formQr';
 import Skeleton from '../../shared/components/Skeleton';
@@ -267,8 +268,10 @@ const FormBuilder = () => {
             // Served from the form, not the canvas, so the preview charges
             // what a participant would.
             flatFee: Number(form?.settings?.pricing?.flatFee || 0),
+            registrationFee: Number(form?.settings?.pricing?.registrationFee || 0),
+            priceDates: form?.settings?.pricing?.priceDates,
         };
-    }, [schema, datasets, form?.settings?.pricing?.flatFee]);
+    }, [schema, datasets, form?.settings?.pricing]);
 
     /**
      * Where a new field lands: the section last clicked — directly, or by
@@ -1156,6 +1159,7 @@ const FormBuilder = () => {
                         {isDirty && ' Showing your unsaved draft.'}
                     </p>
                     <div className="max-w-2xl">
+                        <PriceNotice schema={previewSchema} />
                         <DynamicForm
                             key={JSON.stringify(previewSchema).length}
                             schema={previewSchema}

@@ -26,6 +26,7 @@ const Home = lazy(() => import('./landing/pages/Home'));
 const Pricing = lazy(() => import('./landing/pages/Pricing'));
 const Contact = lazy(() => import('./landing/pages/Contact'));
 const PublicEvent = lazy(() => import('./landing/pages/PublicEvent'));
+const VerifyCertificate = lazy(() => import('./landing/pages/VerifyCertificate'));
 const PrivacyPolicy = lazy(() => import('./landing/pages/legal/PrivacyPolicy'));
 const TermsAndConditions = lazy(() => import('./landing/pages/legal/TermsAndConditions'));
 const RefundPolicy = lazy(() => import('./landing/pages/legal/RefundPolicy'));
@@ -71,6 +72,7 @@ const CustomFixtureResults = lazy(() => import('./dashboard/pages/fixtures/Custo
 const SportScoring = lazy(() => import('./dashboard/pages/fixtures/SportScoring'));
 const PublicFixtureScreen = lazy(() => import('./fixtures/PublicFixtureScreen'));
 const RefereeScreen = lazy(() => import('./fixtures/RefereeScreen'));
+const RefereeAllScreen = lazy(() => import('./fixtures/RefereeAllScreen'));
 const MyEventScreen = lazy(() => import('./fixtures/MyEventScreen'));
 const PublicSearch = lazy(() => import('./forms/pages/PublicSearch'));
 const AcceptInvite = lazy(() => import('./dashboard/pages/AcceptInvite'));
@@ -305,6 +307,9 @@ function AppRoutes() {
         <Route path="/contact" element={<Contact />} />
         {/* Singular: /events/:id is the organiser's own, behind sign-in. */}
         <Route path="/event/:id" element={<PublicEvent />} />
+        {/* What the QR on a certificate opens. Printed on paper, so this address must never change. */}
+        <Route path="/verify" element={<VerifyCertificate />} />
+        <Route path="/verify/:code" element={<VerifyCertificate />} />
         <Route path="/terms" element={<TermsAndConditions />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/refund" element={<RefundPolicy />} />
@@ -417,6 +422,8 @@ function AppRoutes() {
       <Route path="/search/:token" element={<PublicSearch />} />
       {/* A referee's phone at one table. The link is the key; it opens that table only. */}
       <Route path="/ref/:token" element={<RefereeScreen />} />
+      {/* Every table on one page, for the head referee. It has a key of its own. */}
+      <Route path="/ref-all/:token" element={<RefereeAllScreen />} />
       <Route path="/operations" element={<RequireAuth> <DashboardLayout /> </RequireAuth>} >
         <Route path="weigh-in" element={<WeighIn />} />
         <Route path="attendance" element={<Attendance />} />

@@ -26,9 +26,10 @@ import CameraScanner from './CameraScanner';
  *
  * keepFocus: on a page of its own (the scan station) a click anywhere that is
  * not a button or a field puts the cursor back in the box, so the scanner is
- * never typing into nothing. historySize: how many recent scans to list.
+ * never typing into nothing. focusKey does the same whenever it changes.
+ * historySize: how many recent scans to list.
  */
-const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus = false, historySize = 8, camera = false, scanLabel = '' }) => {
+const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus = false, historySize = 8, camera = false, scanLabel = '', focusKey = 0 }) => {
     const input = useRef(null);
     const accepts = scanLabel ? `${scanLabel} or registration number` : 'registration number';
     const [code, setCode] = useState('');
@@ -69,7 +70,7 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
 
     useEffect(() => {
         if (enabled) focus();
-    }, [enabled, focus]);
+    }, [enabled, focus, focusKey]);
 
     // In the slim box a win is a passing confirmation, gone after a moment so
     // the panel does not sit over the cards. Warnings stay until dismissed.
@@ -87,12 +88,17 @@ const ResultScanner = ({ formId, enabled, onRecorded, compact = false, keepFocus
             if (!e.target.closest('button, a, input, select, textarea, [role="dialog"], [role="alertdialog"]')) focus();
         };
 
+        // Coming back to the window, unless another field was being filled in.
+        const onReturn = () => {
+            if (!document.activeElement?.closest('input, select, textarea')) focus();
+        };
+
         document.addEventListener('click', onClick);
-        window.addEventListener('focus', focus);
+        window.addEventListener('focus', onReturn);
 
         return () => {
             document.removeEventListener('click', onClick);
-            window.removeEventListener('focus', focus);
+            window.removeEventListener('focus', onReturn);
         };
     }, [keepFocus, enabled, focus]);
 
